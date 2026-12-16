@@ -59,7 +59,7 @@ Git Sync needs `git` 2.28 or newer. On macOS it comes with the Xcode Command Lin
 
 ## Continuous integration
 
-[CI](.github/workflows/ci.yml) checks the formatting (rustfmt), lints (clippy) and tests every pull request and every push to `master` on macOS and Linux with the newest stable Rust and exactly the crate versions in `Cargo.lock`, checks that the oldest supported Rust (`rust-version` in `Cargo.toml`) still builds it, and checks the dependencies for security advisories ([deny.toml](deny.toml)). Every Monday it repeats this with all crates moved to their newest compatible versions. [Dependabot](.github/dependabot.yml) opens weekly pull requests for new crate and GitHub Actions releases.
+[CI](.github/workflows/ci.yml) checks the formatting (rustfmt), lints (clippy) and tests every pull request on Linux, and on macOS when the change can affect it, with the Rust version in [rust-toolchain.toml](rust-toolchain.toml) and exactly the crate versions in `Cargo.lock`. It also checks that the oldest supported Rust (`rust-version` in `Cargo.toml`) still builds it, and checks changed dependencies for security advisories ([deny.toml](deny.toml)). Every Monday it repeats this on both systems with the newest stable Rust and all crates moved to their newest compatible versions. [Dependabot](.github/dependabot.yml) opens weekly pull requests for new crate, Rust and GitHub Actions releases.
 
 ## License
 

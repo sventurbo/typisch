@@ -1,0 +1,9 @@
+# CodeRabbit approves a pull request once its findings are resolved; merging needs that approval.
+reviews:
+  auto_approvals:
+    enabled: true
+    # The author can't make CodeRabbit approve with a comment.
+    allow_author_approval: false
+  auto_review:
+    # Saves the limited number of reviews; CI tests these.
+    ignore_usernames: ["dependabot[bot]"]

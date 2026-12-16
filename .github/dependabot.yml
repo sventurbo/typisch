@@ -1,4 +1,4 @@
-# Weekly pull requests for new crate releases and for the GitHub Actions used in CI.
+# Weekly pull requests for new crate and Rust releases and for the GitHub Actions used in CI.
 version: 2
 updates:
   - package-ecosystem: cargo
@@ -8,9 +8,18 @@ updates:
     groups:
       # These crates only work together in matching versions.
       typst:
-        patterns: ["typst", "typst-*"]
+        patterns: ["typst", "typst-*", "comemo"]
       objc2:
         patterns: ["objc2", "objc2-*"]
+      # Small updates of everything else come together.
+      patches:
+        patterns: ["*"]
+        update-types: ["patch"]
+
+  - package-ecosystem: rust-toolchain
+    directory: /
+    schedule:
+      interval: weekly
 
   - package-ecosystem: github-actions
     directory: /

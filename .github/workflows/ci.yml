@@ -1,17 +1,22 @@
-# Lints and tests every change on macOS and Linux with the newest stable Rust, checks
-# that the oldest supported Rust (rust-version in Cargo.toml) still builds it, and
-# checks the dependencies for security advisories. Every build uses exactly the crate
-# versions in Cargo.lock (--locked). The weekly run moves every crate to its newest
-# compatible version first (rewriting Cargo.lock for that run only), so a breaking
-# release shows up early.
+# Lints and tests every pull request before it is merged, with the Rust version in
+# rust-toolchain.toml and exactly the crate versions in Cargo.lock (--locked). Linux always
+# runs, macOS only when the change can affect it. Merging requires the "CI OK" job.
+#
+# On master the same jobs only keep the build caches fresh that pull requests start from:
+# when the dependencies change, and twice a week because GitHub drops caches unused for 7 days.
+#
+# The Monday run tries what is coming: the newest stable Rust and the newest compatible
+# version of every crate. If a scheduled run fails, ci-follow-up.yml opens an issue.
 name: CI
 
 on:
   push:
     branches: [master]
+    paths: [Cargo.toml, Cargo.lock, rust-toolchain.toml, .github/workflows/ci.yml]
   pull_request:
   schedule:
-    - cron: "0 4 * * 1" # Mondays, 04:00 UTC
+    - cron: "0 4 * * 1" # Mondays, 04:00 UTC: newest Rust and crates
+    - cron: "0 4 * * 2,5" # Tuesdays and Fridays: caches
   workflow_dispatch:
 
 permissions:
@@ -23,25 +28,68 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  NEWEST: ${{ github.event.schedule == '0 4 * * 1' }}
 
 jobs:
-  test:
-    name: Lint and test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, ubuntu-latest]
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.changes.outputs.rust }}
+      dependencies: ${{ steps.changes.outputs.dependencies }}
+      systems: ${{ steps.changes.outputs.systems }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install the newest stable Rust
-        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy --no-self-update && rustup default stable
-      - name: Use the newest compatible crates
-        if: github.event_name == 'schedule'
-        run: cargo update
+          fetch-depth: 2
+      - id: changes
+        run: |
+          rust=true dependencies=true macos=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # A pull request is checked out as its merge commit; the first parent is master.
+            git diff --name-only --no-renames HEAD^1 HEAD > /tmp/changed
+            cat /tmp/changed
+            changed() { grep -qE "$1" /tmp/changed; }
+            changed '^(Cargo\.(toml|lock)|deny\.toml|rust-toolchain\.toml|\.github/workflows/ci\.yml)$' || dependencies=false
+            # Everything but documentation and settings of GitHub and CodeRabbit.
+            grep -qvE '^(.*\.md|LICENSE|\.coderabbit\.yaml|\.github/(ISSUE_TEMPLATE/.*|dependabot\.yml|workflows/ci-follow-up\.yml))$' /tmp/changed || rust=false
+            # macOS: its own folder, the dependencies, and files with code for it.
+            if [ $dependencies = false ] && ! changed '^macos/' &&
+              ! git grep -lF 'target_os = "macos"' HEAD^1 HEAD -- src | cut -d: -f2 | grep -qxFf /tmp/changed; then
+              macos=false
+            fi
+          fi
+          systems='["ubuntu-latest"]'
+          if [ $macos = true ]; then systems='["ubuntu-latest", "macos-latest"]'; fi
+          printf '%s\n' "rust=$rust" "dependencies=$dependencies" "systems=$systems" | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    name: Lint and test (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.changes.outputs.systems) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Use the newest stable Rust and compatible crates
+        if: env.NEWEST == 'true'
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy --no-self-update
+          echo RUSTUP_TOOLCHAIN=stable >> "$GITHUB_ENV"
+          RUSTUP_TOOLCHAIN=stable cargo update
+      - name: Install the Rust named in rust-toolchain.toml
+        if: env.NEWEST != 'true'
+        run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Pull requests can't use each other's caches, so they would only fill the space.
+          save-if: ${{ github.ref == 'refs/heads/master' && env.NEWEST != 'true' }}
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Lint
@@ -51,9 +99,10 @@ jobs:
 
   msrv:
     name: Oldest supported Rust
+    needs: changes
+    # The Monday run is about new versions, which may need a newer Rust than this.
+    if: needs.changes.outputs.rust == 'true' && github.event.schedule != '0 4 * * 1'
     runs-on: ubuntu-latest
-    # The weekly run is about new crate versions, which may need a newer Rust than this.
-    if: github.event_name != 'schedule'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,13 +112,19 @@ jobs:
           version="$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)"
           test -n "$version"
           rustup toolchain install "$version" --profile minimal --no-self-update
-          rustup default "$version"
+          # Takes precedence over rust-toolchain.toml.
+          echo "RUSTUP_TOOLCHAIN=$version" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
       - name: Check
         run: cargo check --all-targets --locked
 
   advisories:
     name: Security advisories
+    needs: changes
+    # A new advisory must not block pull requests that leave the dependencies alone.
+    if: needs.changes.outputs.dependencies == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,3 +135,16 @@ jobs:
           command: check
           command-arguments: advisories
           rust-version: stable
+
+  ok:
+    name: CI OK
+    needs: [changes, test, msrv, advisories]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was not needed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *" failure "* | *" cancelled "*) exit 1 ;; esac

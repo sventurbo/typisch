@@ -1,0 +1,44 @@
+# After a failed CI run: starts jobs again that GitHub never found a runner for (this happens
+# with macOS), and opens an issue when a scheduled run failed, as nobody is watching those.
+# It runs none of the code under test.
+name: CI follow-up
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  follow-up:
+    name: Retry or report
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      EVENT: ${{ github.event.workflow_run.event }}
+      URL: ${{ github.event.workflow_run.html_url }}
+    steps:
+      - run: |
+          # A job without a runner ends as cancelled, without any steps.
+          job="$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" \
+            --jq '[.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0)][0].id // empty')"
+          if [ -n "$job" ] && [ "$ATTEMPT" -lt 4 ]; then
+            # Also runs the jobs again that depend on it ("CI OK").
+            gh run rerun --job "$job"
+          elif [ "$EVENT" = schedule ]; then
+            title="Scheduled CI run failed"
+            issue="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
+            if [ -n "$issue" ]; then
+              gh issue comment "$issue" --body "Failed again: $URL"
+            else
+              gh issue create --title "$title" --body "$URL"
+            fi
+          fi

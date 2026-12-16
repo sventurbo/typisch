@@ -788,6 +788,13 @@ mod tests {
 
     use super::*;
 
+    /// `comemo::evict` only clears Typst's cache when both use the same version of comemo.
+    #[test]
+    fn comemo_is_the_one_typst_uses() {
+        let lock = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.lock")).unwrap();
+        assert_eq!(lock.lines().filter(|l| *l == "name = \"comemo\"").count(), 1);
+    }
+
     #[test]
     fn links_are_collected() {
         let dir = std::env::temp_dir().join(format!("typisch-link-test-{}", std::process::id()));
