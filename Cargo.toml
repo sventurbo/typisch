@@ -60,7 +60,7 @@ opt-level = 3
 
 # Native menu bar on macOS (the system bar at the top of the screen).
 [target.'cfg(target_os = "macos")'.dependencies]
-muda = { version = "0.21", default-features = false }
+muda = { version = "0.22", default-features = false }
 # To open pop-up menus in the window that was clicked (open_popup in menu.rs).
 objc2 = "0.6"
 objc2-foundation = "0.3"
