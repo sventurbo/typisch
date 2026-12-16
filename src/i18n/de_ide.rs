@@ -1,0 +1,81 @@
+//! German translations for the editor window (ide.rs).
+
+/// English UI string → German text.
+pub const DE: &[(&str, &str)] = &[
+    // Top bar
+    ("Show sidebar ({keys})", "Seitenleiste einblenden ({keys})"),
+    ("Hide sidebar", "Seitenleiste ausblenden"),
+    ("Project folder", "Projektordner"),
+    ("Unsaved changes", "Nicht gespeicherte Änderungen"),
+    ("Show/hide preview", "Vorschau ein-/ausblenden"),
+    ("Problems", "Probleme"),
+    // Sidebar: files
+    ("Files", "Dateien"),
+    ("Search", "Suchen"),
+    ("Outline", "Gliederung"),
+    ("Symbols", "Symbole"),
+    ("Show project folder in Finder", "Projektordner im Finder zeigen"),
+    ("Show project folder in file manager", "Projektordner im Dateimanager zeigen"),
+    ("More options", "Weitere Optionen"),
+    ("Reload file list", "Dateiliste neu laden"),
+    ("Main", "Haupt"),
+    ("Open in tab", "Im Tab öffnen"),
+    ("Set as main file", "Als Hauptdatei festlegen"),
+    ("Sync with Zotero now", "Jetzt mit Zotero synchronisieren"),
+    ("Stop syncing", "Synchronisierung trennen"),
+    ("No files", "Keine Dateien"),
+    (
+        "“{rel}” is now a normal file and is no longer synced.",
+        "„{rel}“ ist jetzt eine normale Datei und wird nicht mehr synchronisiert.",
+    ),
+    // Sidebar: search
+    ("Contains", "Enthält"),
+    ("Whole word", "Ganzes Wort"),
+    ("Starts with", "Beginnt mit"),
+    ("1 result", "1 Ergebnis"),
+    ("{n} results", "{n} Ergebnisse"),
+    ("{results} in 1 file", "{results} in 1 Datei"),
+    ("{results} in {n} files", "{results} in {n} Dateien"),
+    // Sidebar: outline, symbols, problems
+    ("No headings", "Keine Überschriften"),
+    ("Draw", "Zeichnen"),
+    ("Search symbols", "Symbole suchen"),
+    ("Draw a symbol here", "Symbol hier zeichnen"),
+    ("Clear [drawing]", "Löschen"),
+    ("No problems.", "Keine Probleme."),
+    ("Hint: {hint}", "Hinweis: {hint}"),
+    ("{message} – line {line}", "{message} – Zeile {line}"),
+    // Tabs and editor
+    ("Close other tabs", "Andere Tabs schließen"),
+    ("Close tabs to the right", "Tabs rechts schließen"),
+    ("No file open", "Keine Datei geöffnet"),
+    (
+        "This file is synced from Zotero and is read-only. Stop syncing to edit it.",
+        "Diese Datei wird aus Zotero synchronisiert und ist schreibgeschützt. Zum Bearbeiten die Synchronisierung trennen.",
+    ),
+    ("Columns", "Spalten"),
+    ("Bulleted list", "Aufzählung"),
+    ("Numbered list", "Nummerierte Liste"),
+    ("1 word", "1 Wort"),
+    ("{n} words", "{n} Wörter"),
+    ("Line {line}", "Zeile {line}"),
+    // Suggestions: what kind of thing is offered
+    ("Function", "Funktion"),
+    ("Type", "Typ"),
+    ("Value", "Wert"),
+    ("Package", "Paket"),
+    // Preview
+    ("Creating preview…", "Vorschau wird erstellt …"),
+    (
+        "No preview – the document contains errors.",
+        "Keine Vorschau – das Dokument enthält Fehler.",
+    ),
+    ("Zoom out", "Verkleinern"),
+    ("Reset to 100%", "Auf 100 % setzen"),
+    ("Zoom in", "Vergrößern"),
+    ("Fit to width", "An Breite anpassen"),
+    ("Export as PDF ({keys})", "Als PDF exportieren ({keys})"),
+    ("Two pages side by side", "Zwei Seiten nebeneinander"),
+    ("Page {page} of {total}", "Seite {page} von {total}"),
+    ("Back to page {page}", "Zurück zu Seite {page}"),
+];

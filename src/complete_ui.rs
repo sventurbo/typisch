@@ -448,14 +448,14 @@ fn paint_fields(ui: &Ui, s: &Snippet, v: &View) {
 fn kind_look(kind: &Kind, t: &Theme) -> (String, Color32, &'static str) {
     match kind {
         Kind::Syntax => ("{}".into(), t.markup, "Snippet"),
-        Kind::Func => ("ƒ".into(), t.function, tr!("Funktion")),
-        Kind::Type => ("T".into(), t.keyword, tr!("Typ")),
+        Kind::Func => ("ƒ".into(), t.function, tr!("Function")),
+        Kind::Type => ("T".into(), t.keyword, tr!("Type")),
         Kind::Param => ("P".into(), t.label, "Parameter"),
-        Kind::Constant => ("c".into(), t.number, tr!("Wert")),
-        Kind::Path => (String::new(), t.string, tr!("Datei")),
-        Kind::Package => (String::new(), t.function, tr!("Paket")),
+        Kind::Constant => ("c".into(), t.number, tr!("Value")),
+        Kind::Path => (String::new(), t.string, tr!("File")),
+        Kind::Package => (String::new(), t.function, tr!("Package")),
         Kind::Label => ("@".into(), t.label, "Label"),
-        Kind::Font => ("Aa".into(), t.string, tr!("Schrift")),
+        Kind::Font => ("Aa".into(), t.string, tr!("Font")),
         Kind::Symbol(s) => (s.clone(), t.math, "Symbol"),
     }
 }

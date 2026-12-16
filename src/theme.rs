@@ -195,9 +195,9 @@ pub enum AutoClose {
 impl AutoClose {
     pub fn label(self) -> &'static str {
         match self {
-            AutoClose::Immediately => tr!("Sofort schließen"),
-            AutoClose::BeforeWhitespace => tr!("Nur vor Leerraum"),
-            AutoClose::Never => tr!("Nie"),
+            AutoClose::Immediately => tr!("Close immediately"),
+            AutoClose::BeforeWhitespace => tr!("Only before whitespace"),
+            AutoClose::Never => tr!("Never"),
         }
     }
 }

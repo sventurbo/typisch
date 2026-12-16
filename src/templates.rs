@@ -1,10 +1,29 @@
 //! Built-in project templates (all self-contained, no downloads needed).
 
+use crate::i18n::Lang;
+
 pub struct Template {
     pub name: &'static str,
     pub description: &'static str,
     pub category: &'static str,
+    /// The English document; [`Template::document`] picks the interface language's version.
     pub source: &'static str,
+}
+
+impl Template {
+    /// The document in the interface language.
+    pub fn document(&self) -> &'static str {
+        self.document_in(crate::i18n::lang())
+    }
+
+    pub fn document_in(&self, lang: Lang) -> &'static str {
+        crate::i18n::template_source(lang, self.name).unwrap_or(self.source)
+    }
+}
+
+/// The invoice in the interface language: the document in the check pictures.
+pub fn invoice() -> &'static str {
+    TEMPLATES.iter().find(|t| t.name == "Invoice").map_or("", Template::document)
 }
 
 pub const CATEGORIES: [&str; 11] = [
@@ -26,67 +45,78 @@ pub const SIGNATURE_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" view
 <path d="M60 58 C 110 54, 170 52, 226 50" fill="none" stroke="#1d2433" stroke-width="1.4" stroke-linecap="round"/>
 </svg>"##;
 
-pub const INVOICE: &str = r##"// Rechnung – ein Beispielprojekt
-#let rechnung = (
-  nummer: "2026-001",
-  datum: datetime(year: 2026, month: 11, day: 7),
-  posten: (
+pub const TEMPLATES: &[Template] = &[
+    Template {
+        name: "Empty document",
+        description: "An empty main.typ to start from scratch.",
+        category: "Utility",
+        source: "",
+    },
+    Template {
+        name: "Invoice",
+        description: "A simple invoice with items, total and bank details.",
+        category: "Office",
+        source: r##"// Invoice – an example project
+#let invoice = (
+  number: "2026-001",
+  date: datetime(year: 2026, month: 11, day: 7),
+  items: (
     (
-      beschreibung: "Konzept und Gestaltung der neuen Broschüre, inklusive zwei Korrekturrunden",
-      preis: 480,
+      description: "Concept and design of the new brochure, including two rounds of revisions",
+      price: 480,
     ),
     (
-      beschreibung: "Satz und Druckvorbereitung",
-      preis: 220.5,
+      description: "Typesetting and print preparation",
+      price: 220.5,
     ),
   ),
 )
-// Absender
-#let absender = (
-  name: "Mara Beispiel",
-  strasse: "Lindenweg 4",
-  plz: "10115",
-  ort: "Berlin",
-  steuernummer: "12/345/67890",
+// Sender
+#let sender = (
+  name: "Mara Example",
+  street: "4 Linden Lane",
+  postcode: "10115",
+  city: "Berlin",
+  tax-number: "12/345/67890",
 )
-// Empfänger
-#let empfaenger = (
-  name: "Erika Mustermann",
-  strasse: "Musterallee 1",
-  plz: "12345",
-  ort: "Musterstadt",
+// Recipient
+#let recipient = (
+  name: "Erika Sample",
+  street: "1 Sample Avenue",
+  postcode: "12345",
+  city: "Sampletown",
 )
-// Bankverbindung
+// Bank details
 #let bank = (
-  inhaber: "Mara Beispiel",
-  institut: "Beispielbank",
+  holder: "Mara Example",
+  name: "Example Bank",
   iban: "DE00 1234 5678 9012 3456 78",
   bic: "BEISDEXX",
 )
 
 #set page(paper: "a4", margin: (x: 2.4cm, top: 3.2cm, bottom: 2.5cm))
-#set text(font: "Libertinus Serif", size: 11pt, lang: "de")
+#set text(font: "Libertinus Serif", size: 11pt, lang: "en")
 #show heading: set text(size: 16pt)
 
 #let euro(x) = {
   let cents = int(calc.round(x * 100))
   let c = calc.rem(cents, 100)
-  str(calc.quo(cents, 100)) + "," + (if c < 10 { "0" } else { "" }) + str(c) + "€"
+  "€" + str(calc.quo(cents, 100)) + "." + (if c < 10 { "0" } else { "" }) + str(c)
 }
-#let summe = rechnung.posten.map(p => p.preis).sum()
+#let total = invoice.items.map(i => i.price).sum()
 
-#text(size: 9pt, smallcaps[*#absender.name* • #absender.strasse • #absender.plz #absender.ort])
+#text(size: 9pt, smallcaps[*#sender.name* • #sender.street • #sender.postcode #sender.city])
 
-#empfaenger.name \
-#empfaenger.strasse \
-#empfaenger.plz #empfaenger.ort
+#recipient.name \
+#recipient.street \
+#recipient.postcode #recipient.city
 
 #v(3.5em)
 #grid(
   columns: (1fr, auto),
   align: (left + bottom, right + bottom),
-  heading[Rechnung \##rechnung.nummer],
-  [#absender.ort, *#rechnung.datum.display("[day].[month].[year]")*],
+  heading[Invoice \##invoice.number],
+  [#sender.city, *#invoice.date.display("[day padding:none] [month repr:long] [year]")*],
 )
 
 #table(
@@ -94,257 +124,243 @@ pub const INVOICE: &str = r##"// Rechnung – ein Beispielprojekt
   stroke: none,
   align: (right, left, right),
   table.hline(stroke: 0.6pt),
-  [*Pos.*], [*Beschreibung*], [*Preis*],
+  [*No.*], [*Description*], [*Price*],
   table.hline(stroke: 0.4pt),
-  ..rechnung.posten.enumerate().map(((i, p)) => ([#(i + 1).], p.beschreibung, euro(p.preis))).flatten(),
+  ..invoice.items.enumerate().map(((i, item)) => ([#(i + 1).], item.description, euro(item.price))).flatten(),
   table.hline(stroke: 0.6pt),
 )
-#align(right)[Summe: #box(stroke: (bottom: 0.5pt), inset: (bottom: 3pt), euro(summe))]
+#align(right)[Subtotal: #box(stroke: (bottom: 0.5pt), inset: (bottom: 3pt), euro(total))]
 #v(0.6em)
-#align(right)[*Gesamt:* #box(stroke: (bottom: 0.8pt), inset: (bottom: 3pt), strong(euro(summe)))]
+#align(right)[*Total:* #box(stroke: (bottom: 0.8pt), inset: (bottom: 3pt), strong(euro(total)))]
 
 #v(2em)
 #text(size: 9.5pt)[
-  Vielen Dank für die Zusammenarbeit. Bitte überweisen Sie den Rechnungsbetrag
-  innerhalb von 14 Tagen ohne Abzug auf das unten genannte Konto. Gemäß § 19 UStG
-  wird keine Umsatzsteuer berechnet.
+  Thank you for working with me. Please transfer the invoice amount in full
+  to the account below within 14 days. No VAT is charged.
 ]
 
 #v(1em)
-Kontoinhaberin: #bank.inhaber \
-Kreditinstitut: #bank.institut \
+Account holder: #bank.holder \
+Bank: #bank.name \
 IBAN: *#bank.iban* \
 BIC: #bank.bic
 
-Steuernummer: #absender.steuernummer
+Tax number: #sender.tax-number
 
-Mit freundlichen Grüßen \
-#image("beispiel-unterschrift.svg", width: 4.5cm) \
-#absender.name
-"##;
-
-pub const TEMPLATES: &[Template] = &[
-    Template {
-        name: "Leeres Dokument",
-        description: "Eine leere main.typ, um bei null anzufangen.",
-        category: "Utility",
-        source: "",
-    },
-    Template {
-        name: "Rechnung",
-        description: "Eine schlichte Rechnung mit Posten, Summe und Bankverbindung.",
-        category: "Office",
-        source: INVOICE,
-    },
-    Template {
-        name: "Brief",
-        description: "Ein Geschäftsbrief mit Absender, Anschrift und Betreff.",
-        category: "Office",
-        source: r##"#set page(paper: "a4", margin: (x: 2.5cm, y: 2.5cm))
-#set text(font: "Libertinus Serif", size: 11pt, lang: "de")
-
-#align(right)[
-  *Max Muster* \
-  Hauptstraße 12 \
-  12345 Musterstadt
-]
-
-#v(2em)
-Firma Beispiel GmbH \
-Postfach 100 \
-54321 Beispielstadt
-
-#v(2em)
-#align(right)[Musterstadt, #datetime.today().display("[day].[month].[year]")]
-
-*Betreff: Ihre Anfrage*
-
-Sehr geehrte Damen und Herren,
-
-vielen Dank für Ihre Nachricht. Hier steht der Text Ihres Briefes. Typst
-bricht die Zeilen automatisch um und setzt Absätze sauber.
-
-Mit freundlichen Grüßen
-
-#v(2em)
-Max Muster
+Kind regards \
+#image("signature.svg", width: 4.5cm) \
+#sender.name
 "##,
     },
     Template {
-        name: "Lebenslauf",
-        description: "Ein klarer, einspaltiger Lebenslauf.",
+        name: "Letter",
+        description: "A business letter with sender, address and subject line.",
+        category: "Office",
+        source: r##"#set page(paper: "a4", margin: (x: 2.5cm, y: 2.5cm))
+#set text(font: "Libertinus Serif", size: 11pt, lang: "en")
+
+#align(right)[
+  *Max Sample* \
+  12 Main Street \
+  12345 Sampletown
+]
+
+#v(2em)
+Example Ltd \
+PO Box 100 \
+54321 Exampleville
+
+#v(2em)
+#align(right)[Sampletown, #datetime.today().display("[day padding:none] [month repr:long] [year]")]
+
+*Subject: Your inquiry*
+
+Dear Sir or Madam,
+
+Thank you for your message. The text of your letter goes here. Typst
+breaks the lines automatically and sets clean paragraphs.
+
+Yours faithfully
+
+#v(2em)
+Max Sample
+"##,
+    },
+    Template {
+        name: "CV",
+        description: "A clean, single-column CV.",
         category: "Cv",
         source: r##"#set page(paper: "a4", margin: 2cm)
-#set text(font: "Libertinus Serif", size: 10.5pt, lang: "de")
+#set text(font: "Libertinus Serif", size: 10.5pt, lang: "en")
 #show heading.where(level: 2): it => [
   #v(0.6em)
   #text(fill: rgb("#1f5aa6"), smallcaps(it.body))
   #v(-0.6em)
   #line(length: 100%, stroke: 0.5pt + rgb("#1f5aa6"))
 ]
-#let eintrag(titel, ort, zeit, body) = [
-  #grid(columns: (1fr, auto), [*#titel*], [#zeit])
-  #emph(ort) \
+#let entry(title, place, time, body) = [
+  #grid(columns: (1fr, auto), [*#title*], [#time])
+  #emph(place) \
   #body
 ]
 
-#text(size: 22pt, fill: rgb("#1f5aa6"))[*Alex Beispiel*] \
-alex\@beispiel.de • +49 123 456789 • Berlin
+#text(size: 22pt, fill: rgb("#1f5aa6"))[*Alex Example*] \
+alex\@example.com • +49 123 456789 • Berlin
 
-== Berufserfahrung
-#eintrag("Softwareentwicklerin", "Beispiel AG, Berlin", "2022 – heute")[
-  - Entwicklung einer Plattform für Dokumente
-  - Leitung eines Teams aus vier Personen
+== Experience
+#entry("Software engineer", "Example Inc., Berlin", "2022 – today")[
+  - Developed a platform for documents
+  - Led a team of four people
 ]
-#eintrag("Werkstudentin", "Muster GmbH, Hamburg", "2019 – 2022")[
-  - Automatisierung von Tests
+#entry("Working student", "Sample Ltd, Hamburg", "2019 – 2022")[
+  - Automated tests
 ]
 
-== Ausbildung
-#eintrag("M.Sc. Informatik", "Universität Musterstadt", "2017 – 2022")[]
+== Education
+#entry("M.Sc. Computer Science", "University of Sampletown", "2017 – 2022")[]
 
-== Kenntnisse
-Rust, Python, Typst, Datenbanken, Teamarbeit
+== Skills
+Rust, Python, Typst, databases, teamwork
 "##,
     },
     Template {
-        name: "Wissenschaftlicher Artikel",
-        description: "Zweispaltiger Artikel mit Titel, Zusammenfassung und Abschnitten.",
+        name: "Academic paper",
+        description: "Two-column paper with title, abstract and sections.",
         category: "Paper",
         source: r##"#set page(paper: "a4", margin: (x: 1.8cm, y: 2cm), columns: 2)
-#set text(font: "New Computer Modern", size: 10pt, lang: "de")
+#set text(font: "New Computer Modern", size: 10pt, lang: "en")
 #set par(justify: true)
 #set heading(numbering: "1.")
 
 #place(top + center, float: true, scope: "parent")[
-  #text(size: 17pt)[*Ein Beispiel für einen Artikel*]
+  #text(size: 17pt)[*An Example of a Paper*]
   #v(0.5em)
-  Erika Muster #h(2em) Max Beispiel \
-  #text(size: 9pt)[Universität Musterstadt]
+  Erika Sample #h(2em) Max Example \
+  #text(size: 9pt)[University of Sampletown]
   #v(1em)
-  #block(width: 85%)[#align(left)[*Zusammenfassung* — #lorem(50)]]
+  #block(width: 85%)[#align(left)[*Abstract* — #lorem(50)]]
   #v(1em)
 ]
 
-= Einleitung
+= Introduction
 #lorem(80)
 
-= Methode
+= Method
 #lorem(60)
 $ E = m c^2 $
 #lorem(40)
 
-= Ergebnisse
+= Results
 #lorem(90)
 "##,
     },
     Template {
-        name: "Präsentation",
-        description: "Folien im 16:9-Format mit großem Titel.",
+        name: "Presentation",
+        description: "16:9 slides with a large title.",
         category: "Presentation",
         source: r##"#set page(width: 25.4cm, height: 14.29cm, margin: 1.6cm, fill: rgb("#14213d"))
-#set text(font: "New Computer Modern", size: 22pt, fill: white, lang: "de")
-#let folie(titel, body) = {
+#set text(font: "New Computer Modern", size: 22pt, fill: white, lang: "en")
+#let slide(title, body) = {
   pagebreak(weak: true)
-  text(size: 30pt, fill: rgb("#fca311"))[*#titel*]
+  text(size: 30pt, fill: rgb("#fca311"))[*#title*]
   v(0.8em)
   body
 }
 
 #align(center + horizon)[
-  #text(size: 40pt)[*Mein Vortrag*] \
-  #text(size: 20pt)[Ein kurzer Untertitel]
+  #text(size: 40pt)[*My Talk*] \
+  #text(size: 20pt)[A short subtitle]
 ]
 
-#folie("Überblick")[
-  - Erster Punkt
-  - Zweiter Punkt
-  - Dritter Punkt
+#slide("Overview")[
+  - First point
+  - Second point
+  - Third point
 ]
 
-#folie("Formeln")[
+#slide("Formulas")[
   $ integral_0^1 x^2 dif x = 1/3 $
 ]
 "##,
     },
     Template {
-        name: "Bericht",
-        description: "Bericht mit Titelseite, Inhaltsverzeichnis und Kapiteln.",
+        name: "Report",
+        description: "Report with title page, table of contents and chapters.",
         category: "Report",
         source: r##"#set page(paper: "a4", margin: 2.5cm, numbering: "1")
-#set text(font: "Libertinus Serif", size: 11pt, lang: "de")
+#set text(font: "Libertinus Serif", size: 11pt, lang: "en")
 #set heading(numbering: "1.1")
 #set par(justify: true)
 
 #align(center + horizon)[
-  #text(size: 26pt)[*Projektbericht*] \
+  #text(size: 26pt)[*Project Report*] \
   #v(0.5em)
-  #text(size: 14pt)[Abschlussbericht 2026]
+  #text(size: 14pt)[Final report 2026]
 ]
 #pagebreak()
 #outline()
 #pagebreak()
 
-= Einleitung
+= Introduction
 #lorem(120)
 
-== Ziele
+== Goals
 #lorem(60)
 
-= Umsetzung
+= Implementation
 #lorem(150)
 
-= Fazit
+= Conclusion
 #lorem(80)
 "##,
     },
     Template {
-        name: "Checkliste",
-        description: "Eine Checkliste mit Kästchen zum Abhaken.",
+        name: "Checklist",
+        description: "A checklist with boxes to tick off.",
         category: "Utility",
         source: r##"#set page(paper: "a5", margin: 1.5cm)
 #set text(font: "DejaVu Sans Mono", size: 10pt)
-#let punkt(was, status) = grid(
+#let item(what, status) = grid(
   columns: (auto, 1fr, auto),
   column-gutter: 4pt,
-  was, box(width: 1fr, repeat[.]), status,
+  what, box(width: 1fr, repeat[.]), status,
 )
 
-#align(center, block(stroke: 1pt, inset: 6pt, width: 100%)[*CHECKLISTE*])
-#align(center, block(stroke: 1pt, inset: 6pt, width: 100%)[VOR DER ABREISE])
+#align(center, block(stroke: 1pt, inset: 6pt, width: 100%)[*CHECKLIST*])
+#align(center, block(stroke: 1pt, inset: 6pt, width: 100%)[BEFORE YOU LEAVE])
 
-#punkt[Fenster][GESCHLOSSEN]
-#punkt[Herd][AUS]
-#punkt[Pflanzen][GEGOSSEN]
-#punkt[Schlüssel][DABEI]
-#punkt[Ausweis][DABEI]
+#item[Windows][CLOSED]
+#item[Stove][OFF]
+#item[Plants][WATERED]
+#item[Keys][PACKED]
+#item[Passport][PACKED]
 "##,
     },
     Template {
         name: "Flyer",
-        description: "Ein farbiger Flyer für Veranstaltungen.",
+        description: "A colorful flyer for events.",
         category: "Flyer",
         source: r##"#set page(paper: "a5", margin: 0pt, fill: gradient.linear(rgb("#0f766e"), rgb("#164e63"), angle: 90deg))
-#set text(font: "New Computer Modern", fill: white, lang: "de")
+#set text(font: "New Computer Modern", fill: white, lang: "en")
 
 #pad(2cm)[
-  #text(size: 14pt)[SAMSTAG · 14. MÄRZ]
+  #text(size: 14pt)[SATURDAY · 14 MARCH]
   #v(1cm)
-  #text(size: 44pt)[*Sommer\ fest*]
+  #text(size: 44pt)[*Summer\ Party*]
   #v(1cm)
-  #text(size: 13pt)[Musik, Essen und gute Gesellschaft im Hof der alten Fabrik.]
+  #text(size: 13pt)[Music, food and good company in the courtyard of the old factory.]
   #v(1fr)
   #line(length: 100%, stroke: white)
-  ab 16 Uhr · Eintritt frei
+  from 4 pm · free entry
 ]
 "##,
     },
     Template {
-        name: "Buch",
-        description: "Ein Buch mit Kapiteln und Kopfzeile.",
+        name: "Book",
+        description: "A book with chapters and a running header.",
         category: "Book",
         source: r##"#set page(width: 13cm, height: 20cm, margin: (inside: 2cm, outside: 1.5cm, y: 2cm), numbering: "1")
-#set text(font: "Libertinus Serif", size: 10.5pt, lang: "de")
+#set text(font: "Libertinus Serif", size: 10.5pt, lang: "en")
 #set par(justify: true, first-line-indent: 1em)
 #show heading.where(level: 1): it => {
   pagebreak(weak: true)
@@ -353,34 +369,34 @@ $ E = m c^2 $
   v(1cm)
 }
 
-#align(center + horizon)[#text(size: 28pt)[*Der Titel*] \ #v(1em) Eine Erzählung]
+#align(center + horizon)[#text(size: 28pt)[*The Title*] \ #v(1em) A story]
 
-= Erstes Kapitel
+= Chapter One
 #lorem(200)
 
 #lorem(150)
 
-= Zweites Kapitel
+= Chapter Two
 #lorem(220)
 "##,
     },
     Template {
-        name: "Formelsammlung",
-        description: "Mathematische Formeln, schön gesetzt.",
+        name: "Formula collection",
+        description: "Mathematical formulas, beautifully typeset.",
         category: "Fun",
         source: r##"#set page(paper: "a5", margin: 1.5cm)
-#set text(font: "New Computer Modern", lang: "de")
+#set text(font: "New Computer Modern", lang: "en")
 #set heading(numbering: "1.")
 
-= Analysis
+= Calculus
 $ f'(x) = lim_(h -> 0) (f(x + h) - f(x)) / h $
 $ integral_a^b f(x) dif x = F(b) - F(a) $
 
-= Reihen
+= Series
 $ sum_(k=1)^n k = (n(n+1)) / 2 $
 $ e^x = sum_(n=0)^oo x^n / n! $
 
-= Lineare Algebra
+= Linear algebra
 $ mat(a, b; c, d)^(-1) = 1 / (a d - b c) mat(d, -b; -c, a) $
 "##,
     },

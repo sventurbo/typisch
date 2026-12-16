@@ -90,7 +90,7 @@ body:
     id: version
     attributes:
       label: Typisch version
-      description: Shown on the start screen and under „Einstellungen …“ → „Über Typisch“. If you built from source, add the commit (`git rev-parse --short HEAD`).
+      description: Shown on the start screen and under “Settings…” → “About Typisch”. If you built from source, add the commit (`git rev-parse --short HEAD`).
       placeholder: 0.1.0 (November 2026), commit 5c4f0bf
     validations:
       required: true

@@ -344,7 +344,7 @@ mod tests {
         let dir = Dir::new("planted");
         let victim = dir.0.join("victim.txt");
         std::fs::write(&victim, "keep me").unwrap();
-        let target = dir.0.join("literatur.bib");
+        let target = dir.0.join("references.bib");
         std::fs::write(&target, "old").unwrap();
         let tmp = dir.0.join(".typisch-planted.tmp");
         std::os::unix::fs::symlink(&victim, &tmp).unwrap();
@@ -412,7 +412,7 @@ mod tests {
         ));
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "fremd");
         assert_eq!(doc.saved, "alt");
-        // "Überschreiben".
+        // "Overwrite".
         assert!(matches!(save_doc(&dir.0, &mut doc, true), Ok(true)));
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "meins");
         doc.text = "meins, weiter".into();
@@ -445,7 +445,7 @@ mod tests {
             Err(SaveError::Conflict(Conflict::Deleted))
         ));
         assert!(!path.exists());
-        // "Wieder anlegen" also brings back the folder.
+        // "Create again" also brings back the folder.
         assert!(matches!(save_doc(&dir.0, &mut doc, true), Ok(true)));
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "neu");
     }

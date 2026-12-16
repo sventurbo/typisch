@@ -46,14 +46,14 @@ pub fn welcome(app: &mut App, ui: &mut Ui) {
         }))
         .show_separator_line(false)
         .show(ui, |ui| {
-            ui.label(RichText::new(tr!("Letzte Projekte")).font(bold(16.5)).color(pal().text));
+            ui.label(RichText::new(tr!("Recent projects")).font(bold(16.5)).color(pal().text));
             ui.add_space(12.0);
             let recent = app.settings.recent.clone();
             let mut open = None;
             let mut remove = None;
             egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                 if recent.is_empty() {
-                    ui.label(RichText::new(tr!("Noch keine Projekte")).color(pal().dim));
+                    ui.label(RichText::new(tr!("No projects yet")).color(pal().dim));
                 }
                 for (i, path) in recent.iter().enumerate() {
                     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::click());
@@ -84,13 +84,13 @@ pub fn welcome(app: &mut App, ui: &mut Ui) {
                     }
                     if resp.secondary_clicked() {
                         let items = vec![
-                            PopupItem::new(tr!("Öffnen")),
+                            PopupItem::new(tr!("Open")),
                             PopupItem::new(if cfg!(target_os = "macos") {
-                                tr!("Im Finder zeigen")
+                                tr!("Show in Finder")
                             } else {
-                                tr!("Im Dateimanager zeigen")
+                                tr!("Show in file manager")
                             }),
-                            PopupItem::new(tr!("Aus der Liste entfernen")).sep(),
+                            PopupItem::new(tr!("Remove from list")).sep(),
                         ];
                         let at = resp.interact_pointer_pos().unwrap_or(rect.left_bottom());
                         open_popup(ui.ctx(), "recent-menu", i.to_string(), items, at);
@@ -114,7 +114,7 @@ pub fn welcome(app: &mut App, ui: &mut Ui) {
                 if p.exists() {
                     app.open_path(&p, &ctx);
                 } else {
-                    app.toast(tr!("Dieser Ordner existiert nicht mehr."), false);
+                    app.toast(tr!("This folder no longer exists."), false);
                 }
             }
         });
@@ -133,36 +133,36 @@ pub fn welcome(app: &mut App, ui: &mut Ui) {
                 ui.add_space(8.0);
                 ui.label(RichText::new("Typisch").font(bold(38.0 * scale)).color(pal().text));
                 ui.label(RichText::new(crate::app::version_line()).size(14.0).color(pal().text_soft));
-                ui.label(RichText::new(tr!("Typst-Editor mit Live-Vorschau")).size(12.5).color(pal().dim));
+                ui.label(RichText::new(tr!("Typst editor with live preview")).size(12.5).color(pal().dim));
                 ui.add_space(22.0 * scale);
                 let w = (full.width() * 0.62).min(330.0);
                 let size = vec2(w, (50.0 * scale).clamp(42.0, 50.0));
-                if big_button(ui, Icon::Folder, tr!("Ordner öffnen …"), size)
-                    && let Some(dir) = rfd::FileDialog::new().set_title(tr!("Ordner öffnen")).pick_folder()
+                if big_button(ui, Icon::Folder, tr!("Open Folder…"), size)
+                    && let Some(dir) = rfd::FileDialog::new().set_title(tr!("Open Folder")).pick_folder()
                 {
                     app.open_path(&dir, &ctx);
                 }
                 ui.add_space(4.0);
-                if big_button(ui, Icon::DocumentPlus, tr!("Neues Projekt aus Template …"), size) {
+                if big_button(ui, Icon::DocumentPlus, tr!("New Project from Template…"), size) {
                     app.screen = Screen::Templates;
                     crate::app::resize_window(&ctx, vec2(1280.0, 840.0));
                 }
                 ui.add_space(4.0);
-                if big_button(ui, Icon::Document, tr!("Datei öffnen …"), size)
+                if big_button(ui, Icon::Document, tr!("Open File…"), size)
                     && let Some(file) = rfd::FileDialog::new()
-                        .set_title(tr!("Datei öffnen"))
+                        .set_title(tr!("Open File"))
                         .add_filter("Typst", &["typ"])
                         .pick_file()
                 {
                     app.open_path(&file, &ctx);
                 }
                 ui.add_space(4.0);
-                if big_button(ui, Icon::Branch, tr!("Aus Git-Repository klonen …"), size) {
+                if big_button(ui, Icon::Branch, tr!("Clone from Git Repository…"), size) {
                     crate::gitui::open_clone(app);
                 }
                 ui.add_space(10.0);
                 ui.label(
-                    RichText::new(tr!("Beim Öffnen einer Datei wird ihr Ordner als Projekt geöffnet."))
+                    RichText::new(tr!("Opening a file opens its folder as the project."))
                         .size(12.5)
                         .color(pal().faint),
                 );
@@ -175,7 +175,7 @@ pub fn templates(app: &mut App, ui: &mut Ui) {
     if !app.thumbs_requested {
         app.thumbs_requested = true;
         for t in TEMPLATES {
-            let src = t.source.replace("#image(\"beispiel-unterschrift.svg\", width: 4.5cm)", "");
+            let src = t.document().replace("#image(\"signature.svg\", width: 4.5cm)", "");
             app.compiler.send(Job::Thumbnail {
                 key: t.name.to_string(),
                 source: src,
@@ -193,16 +193,16 @@ pub fn templates(app: &mut App, ui: &mut Ui) {
             crate::ide::window_drag_area(ui, ui.max_rect().expand2(vec2(18.0, 12.0)), "tpl-drag");
             ui.horizontal(|ui| {
                 ui.add_space(crate::ide::MAC_BUTTONS_W);
-                if ui.add(ToolButton::new(Icon::Close, tr!("Schließen (Esc)"))).clicked() {
+                if ui.add(ToolButton::new(Icon::Close, tr!("Close (Esc)"))).clicked() {
                     back_from_templates(app, &ctx);
                 }
                 ui.add_space(8.0);
-                ui.label(RichText::new(tr!("Template auswählen")).font(bold(22.0)).color(pal().text));
+                ui.label(RichText::new(tr!("Choose a template")).font(bold(22.0)).color(pal().text));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     field(
                         ui,
                         &mut app.template_query,
-                        tr!("Templates suchen"),
+                        tr!("Search templates"),
                         260.0,
                         Some(Icon::Search),
                         "template-query",
@@ -212,7 +212,7 @@ pub fn templates(app: &mut App, ui: &mut Ui) {
             ui.add_space(10.0);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-                if chip(ui, tr!("Alle"), app.template_category.is_none()).clicked() {
+                if chip(ui, tr!("All"), app.template_category.is_none()).clicked() {
                     app.template_category = None;
                 }
                 for c in CATEGORIES {
@@ -232,10 +232,10 @@ pub fn templates(app: &mut App, ui: &mut Ui) {
         }))
         .show(ui, |ui| {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.add(Button::primary(tr!("Erstellen …"))).clicked() {
+                if ui.add(Button::primary(tr!("Create…"))).clicked() {
                     create = true;
                 }
-                if ui.add(Button::new(tr!("Abbrechen"))).clicked() {
+                if ui.add(Button::new(tr!("Cancel"))).clicked() {
                     back_from_templates(app, &ctx);
                 }
             });
@@ -262,7 +262,7 @@ pub fn templates(app: &mut App, ui: &mut Ui) {
                 let thumb_h = card_w * 0.95;
                 if visible.is_empty() {
                     ui.add_space(40.0);
-                    ui.vertical_centered(|ui| ui.label(RichText::new(tr!("Keine Templates gefunden")).color(pal().dim)));
+                    ui.vertical_centered(|ui| ui.label(RichText::new(tr!("No templates found")).color(pal().dim)));
                 }
                 for chunk in visible.chunks(cols) {
                     ui.horizontal_top(|ui| {
@@ -408,10 +408,10 @@ pub fn settings_window(app: &mut App, ctx: &egui::Context) {
     }
     let before = app.settings.clone();
     let title = match app.settings_tab {
-        SettingsTab::General => tr!("Allgemein"),
+        SettingsTab::General => tr!("General"),
         SettingsTab::Editor => "Editor",
-        SettingsTab::Packages => tr!("Pakete"),
-        SettingsTab::Accounts => tr!("Konten"),
+        SettingsTab::Packages => tr!("Packages"),
+        SettingsTab::Accounts => tr!("Accounts"),
         SettingsTab::Git => "Git",
     };
     let size = [640.0, 660.0];
@@ -496,10 +496,10 @@ fn settings_dialog_in_window(app: &mut App, ctx: &egui::Context) {
                 ui.set_max_size(inner.size());
                 // Title row: name of the tab in the middle, close button on the right.
                 let title = match app.settings_tab {
-                    SettingsTab::General => tr!("Allgemein"),
+                    SettingsTab::General => tr!("General"),
                     SettingsTab::Editor => "Editor",
-                    SettingsTab::Packages => tr!("Pakete"),
-                    SettingsTab::Accounts => tr!("Konten"),
+                    SettingsTab::Packages => tr!("Packages"),
+                    SettingsTab::Accounts => tr!("Accounts"),
                     SettingsTab::Git => "Git",
                 };
                 let (row, _) = ui.allocate_exact_size(vec2(inner.width(), 34.0), Sense::hover());
@@ -511,7 +511,7 @@ fn settings_dialog_in_window(app: &mut App, ctx: &egui::Context) {
                     pal().text_soft,
                 );
                 let close = Rect::from_center_size(pos2(row.right() - 14.0, row.center().y), vec2(28.0, 28.0));
-                if ui.put(close, ToolButton::new(Icon::Close, tr!("Schließen (Esc)"))).clicked() {
+                if ui.put(close, ToolButton::new(Icon::Close, tr!("Close (Esc)"))).clicked() {
                     open = false;
                 }
                 settings_body(app, ui);
@@ -529,10 +529,10 @@ fn settings_body(app: &mut App, ui: &mut Ui) {
             let w = 5.0 * 96.0;
             ui.add_space((ui.available_width() - w) / 2.0);
             for (tab, icon, label) in [
-                (SettingsTab::General, Icon::Gear, tr!("Allgemein")),
+                (SettingsTab::General, Icon::Gear, tr!("General")),
                 (SettingsTab::Editor, Icon::Document, "Editor"),
-                (SettingsTab::Packages, Icon::Package, tr!("Pakete")),
-                (SettingsTab::Accounts, Icon::Link, tr!("Konten")),
+                (SettingsTab::Packages, Icon::Package, tr!("Packages")),
+                (SettingsTab::Accounts, Icon::Link, tr!("Accounts")),
                 (SettingsTab::Git, Icon::Branch, "Git"),
             ] {
                 let (r, resp) = ui.allocate_exact_size(vec2(92.0, 64.0), Sense::click());
@@ -618,38 +618,40 @@ fn save_if_changed(app: &mut App, before: &crate::theme::Settings) {
 }
 
 fn general_tab(app: &mut App, ui: &mut Ui) {
-    section(ui, tr!("Darstellung"));
+    section(ui, tr!("Appearance"));
     group(ui, |ui| {
-        setting_row(ui, tr!("Sprache"), |ui| {
+        setting_row(ui, tr!("Language"), |ui| {
             let chosen = app.settings.language;
             let items = vec![
-                PopupItem::new(tr!("Wie das System")).checked(chosen.is_none()),
-                PopupItem::new(i18n::Lang::De.name()).checked(chosen == Some(i18n::Lang::De)),
+                PopupItem::new(tr!("Like the system")).checked(chosen.is_none()),
                 PopupItem::new(i18n::Lang::En.name()).checked(chosen == Some(i18n::Lang::En)),
+                PopupItem::new(i18n::Lang::De.name()).checked(chosen == Some(i18n::Lang::De)),
             ];
-            let current = chosen.map(|l| l.name()).unwrap_or(tr!("Wie das System"));
+            let current = chosen.map(|l| l.name()).unwrap_or(tr!("Like the system"));
             if let Some(i) = popup_button(ui, "language", current, items) {
-                let lang = [None, Some(i18n::Lang::De), Some(i18n::Lang::En)][i];
+                let lang = [None, Some(i18n::Lang::En), Some(i18n::Lang::De)][i];
                 app.settings.language = lang;
                 i18n::set(lang.unwrap_or_else(i18n::system_lang));
+                // The templates' pictures show documents in the interface language.
+                app.thumbs_requested = false;
             }
         });
         sep(ui);
         note(
             ui,
-            tr!("Die Sprache der Oberfläche. „Wie das System“ folgt der Sprache, die im System eingestellt ist."),
+            tr!("The language of the interface. “Like the system” follows the language your system is set to."),
         );
         sep(ui);
-        setting_row(ui, tr!("Hell/Dunkel wie das System"), |ui| {
+        setting_row(ui, tr!("Light/dark like the system"), |ui| {
             toggle(ui, &mut app.settings.follow_system);
         });
         sep(ui);
         note(
             ui,
-            tr!("Wechselt automatisch zwischen deinem hellen und deinem dunklen Theme, wenn das System umschaltet."),
+            tr!("Switches automatically between your light and your dark theme when the system does."),
         );
         sep(ui);
-        setting_row(ui, tr!("Oberflächengröße"), |ui| {
+        setting_row(ui, tr!("Interface size"), |ui| {
             ui.label(
                 RichText::new(format!("{:.0} %", app.settings.ui_scale * 100.0))
                     .size(15.0)
@@ -667,55 +669,53 @@ fn general_tab(app: &mut App, ui: &mut Ui) {
         note(
             ui,
             &tr!(
-                "Vergrößert oder verkleinert die ganze Oberfläche ({bigger} / {smaller}). Die Bildschirmskalierung des Systems wird schon berücksichtigt.",
+                "Makes the whole interface larger or smaller ({bigger} / {smaller}). The system's display scaling is already taken into account.",
                 bigger: crate::app::shortcut_label("Mod+Shift++"),
                 smaller: crate::app::shortcut_label("Mod+Shift+-")
             ),
         );
     });
-    section(ui, tr!("Live-Vorschau"));
+    section(ui, tr!("Live preview"));
     group(ui, |ui| {
-        setting_row(ui, tr!("Editor-Position"), |ui| {
+        setting_row(ui, tr!("Editor position"), |ui| {
             let left = app.settings.editor_left;
             let items = vec![
-                PopupItem::new(tr!("Links")).checked(left),
-                PopupItem::new(tr!("Rechts")).checked(!left),
+                PopupItem::new(tr!("Left")).checked(left),
+                PopupItem::new(tr!("Right")).checked(!left),
             ];
-            if let Some(i) = popup_button(ui, "editor-position", if left { tr!("Links") } else { tr!("Rechts") }, items) {
+            if let Some(i) = popup_button(ui, "editor-position", if left { tr!("Left") } else { tr!("Right") }, items) {
                 app.settings.editor_left = i == 0;
             }
         });
         sep(ui);
         note(
             ui,
-            tr!("Auf welcher Seite des Fensters der Editor liegt – die Live-Vorschau nimmt die andere Seite ein."),
+            tr!("Which side of the window the editor is on – the live preview takes the other side."),
         );
         sep(ui);
-        setting_row(ui, tr!("Welle beim Klicken"), |ui| {
+        setting_row(ui, tr!("Ripple on click"), |ui| {
             toggle(ui, &mut app.settings.ripple);
         });
         sep(ui);
-        note(ui, tr!("Lässt eine sanfte Welle vom angeklickten Punkt in der Vorschau ausgehen."));
+        note(ui, tr!("Sends a gentle ripple out from the point you click in the preview."));
     });
-    section(ui, tr!("Diagnose"));
+    section(ui, tr!("Diagnostics"));
     group(ui, |ui| {
-        setting_row(ui, tr!("Bibliothekswarnungen ignorieren"), |ui| {
+        setting_row(ui, tr!("Ignore library warnings"), |ui| {
             toggle(ui, &mut app.settings.ignore_library_warnings);
         });
         sep(ui);
         note(
             ui,
-            tr!(
-                "Blendet Warnungen aus importierten Paketen aus (z. B. @preview/…). Warnungen in eigenen Dateien und alle Fehler werden weiterhin angezeigt."
-            ),
+            tr!("Hides warnings from imported packages (e.g. @preview/…). Warnings in your own files and all errors are still shown."),
         );
     });
-    section(ui, tr!("Typst-Compiler"));
+    section(ui, tr!("Typst compiler"));
     group(ui, |ui| {
         ui.add_space(4.0);
         ui.horizontal(|ui| {
             ui.label(RichText::new("Latest (0.15)").font(bold(16.0)).color(pal().text));
-            for (t, c) in [(tr!("Integriert"), pal().selected), (tr!("Ausgewählt"), pal().badge)] {
+            for (t, c) in [(tr!("Built in"), pal().selected), (tr!("Selected"), pal().badge)] {
                 egui::Frame::new()
                     .fill(c)
                     .corner_radius(RADIUS)
@@ -727,13 +727,13 @@ fn general_tab(app: &mut App, ui: &mut Ui) {
         });
         note(
             ui,
-            tr!("Der eingebaute Typst-Compiler (Version 0.15). Er läuft vollständig auf diesem Rechner."),
+            tr!("The built-in Typst compiler (version 0.15). It runs entirely on this computer."),
         );
         if app.last_compile_ms > 0 {
-            note(ui, &tr!("Letzter Durchlauf: {ms} ms", ms: app.last_compile_ms));
+            note(ui, &tr!("Last run: {ms} ms", ms: app.last_compile_ms));
         }
     });
-    section(ui, tr!("Über Typisch"));
+    section(ui, tr!("About Typisch"));
     group(ui, |ui| {
         setting_row(ui, "Typisch", |ui| {
             ui.label(RichText::new(crate::app::version_line()).size(14.0).color(pal().text_soft));
@@ -743,15 +743,15 @@ fn general_tab(app: &mut App, ui: &mut Ui) {
 }
 
 fn editor_tab(app: &mut App, ui: &mut Ui) {
-    section(ui, tr!("Editor-Typografie"));
+    section(ui, tr!("Editor typography"));
     group(ui, |ui| {
-        setting_row(ui, tr!("Schrift"), |ui| {
+        setting_row(ui, tr!("Font"), |ui| {
             let current = app.settings.monospace_font.clone();
             let items = vec![PopupItem::new("System Monospaced").checked(true)];
             let _ = popup_button(ui, "editor-font", &current, items);
         });
         sep(ui);
-        setting_row(ui, tr!("Größe"), |ui| {
+        setting_row(ui, tr!("Size"), |ui| {
             ui.label(
                 RichText::new(format!("{:.0} pt", app.settings.font_size))
                     .size(15.0)
@@ -821,7 +821,7 @@ fn editor_tab(app: &mut App, ui: &mut Ui) {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let job = crate::highlight::layout_job(
-                    tr!("#let answer = 42\n_Typst_ ist *großartig*!"),
+                    tr!("#let answer = 42\n_Typst_ is *awesome*!"),
                     t,
                     FontId::monospace(app.settings.font_size + 2.0),
                     f32::INFINITY,
@@ -830,13 +830,13 @@ fn editor_tab(app: &mut App, ui: &mut Ui) {
                 ui.label(job);
             });
     });
-    section(ui, tr!("Allgemein"));
+    section(ui, tr!("General"));
     group(ui, |ui| {
         let rows: [(&str, &mut bool); 4] = [
-            (tr!("Blinkende Einfügemarke"), &mut app.settings.animated_cursor),
-            (tr!("Zeilennummern"), &mut app.settings.line_numbers),
-            (tr!("Wortanzahl anzeigen"), &mut app.settings.word_count),
-            (tr!("Relative Zeilennummern"), &mut app.settings.relative_line_numbers),
+            (tr!("Blinking cursor"), &mut app.settings.animated_cursor),
+            (tr!("Line numbers"), &mut app.settings.line_numbers),
+            (tr!("Show word count"), &mut app.settings.word_count),
+            (tr!("Relative line numbers"), &mut app.settings.relative_line_numbers),
         ];
         for (i, (label, val)) in rows.into_iter().enumerate() {
             if i > 0 {
@@ -847,7 +847,7 @@ fn editor_tab(app: &mut App, ui: &mut Ui) {
             });
         }
         sep(ui);
-        setting_row(ui, tr!("Automatisch schließen"), |ui| {
+        setting_row(ui, tr!("Auto-close"), |ui| {
             let options = [AutoClose::Immediately, AutoClose::BeforeWhitespace, AutoClose::Never];
             let items = options
                 .iter()
@@ -858,19 +858,16 @@ fn editor_tab(app: &mut App, ui: &mut Ui) {
             }
         });
         sep(ui);
-        note(
-            ui,
-            tr!("Klammern, Anführungszeichen und $ werden beim Tippen automatisch geschlossen."),
-        );
+        note(ui, tr!("Brackets, quotation marks and $ are closed automatically as you type."));
         sep(ui);
-        setting_row(ui, tr!("Vorschläge beim Tippen"), |ui| {
+        setting_row(ui, tr!("Suggestions while typing"), |ui| {
             toggle(ui, &mut app.settings.autocomplete);
         });
         sep(ui);
         let keys = crate::menu::shortcut_text("Control+Space");
         note(
             ui,
-            &tr!("Funktionen, Parameter, Symbole und Verweise, wie in der Typst-Web-App. Mit {keys} jederzeit.", keys: keys),
+            &tr!("Functions, parameters, symbols and references, as in the Typst web app. Any time with {keys}.", keys: keys),
         );
     });
     ui.add_space(12.0);
@@ -894,21 +891,24 @@ fn packages_tab(app: &mut App, ui: &mut Ui) {
             pal().text_soft,
         );
         ui.add_space(26.0);
-        ui.label(RichText::new(tr!("Online-Pakete")).size(15.5).color(pal().text));
+        ui.label(RichText::new(tr!("Online packages")).size(15.5).color(pal().text));
     });
     group(ui, |ui| {
         note(
             ui,
-            tr!("Werden automatisch geladen, wenn Sie #import \"@preview/…\" verwenden. Laden Sie eines vorab per Angabe:"),
+            tr!("Downloaded automatically when you use #import \"@preview/…\". Download one in advance by its name:"),
         );
         // The button takes what it needs, the field the rest.
         let row = vec2(ui.available_width(), CONTROL_H);
         ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
-            if ui.add_enabled(!app.pkg_spec.trim().is_empty(), Button::new(tr!("Laden"))).clicked() {
+            if ui
+                .add_enabled(!app.pkg_spec.trim().is_empty(), Button::new(tr!("Download")))
+                .clicked()
+            {
                 app.compiler.send(Job::FetchPackage {
                     spec: app.pkg_spec.clone(),
                 });
-                app.pkg_message = Some((true, tr!("Wird geladen …").into()));
+                app.pkg_message = Some((true, tr!("Downloading…").into()));
             }
             let w = ui.available_width();
             field(ui, &mut app.pkg_spec, "@preview/cetz:0.3.1", w, None, "package-spec");
@@ -943,7 +943,7 @@ fn packages_tab(app: &mut App, ui: &mut Ui) {
         let mut delete = None;
         if installed.is_empty() {
             ui.add_space(8.0);
-            ui.vertical_centered(|ui| ui.label(RichText::new(tr!("Noch keine Pakete geladen")).color(pal().dim)));
+            ui.vertical_centered(|ui| ui.label(RichText::new(tr!("No packages downloaded yet")).color(pal().dim)));
             ui.add_space(8.0);
         }
         for (name, ns, ver, path) in &installed {
@@ -970,10 +970,7 @@ fn packages_tab(app: &mut App, ui: &mut Ui) {
                 pal().dim,
             );
             let tr = Rect::from_center_size(pos2(r.right() - 24.0, r.center().y), vec2(28.0, 28.0));
-            if ui
-                .put(tr, ToolButton::new(Icon::Trash, tr!("Aus dem Zwischenspeicher löschen")))
-                .clicked()
-            {
+            if ui.put(tr, ToolButton::new(Icon::Trash, tr!("Delete from the cache"))).clicked() {
                 delete = Some(path.clone());
             }
         }
@@ -991,18 +988,18 @@ fn packages_tab(app: &mut App, ui: &mut Ui) {
             pal().text_soft,
         );
         ui.add_space(26.0);
-        ui.label(RichText::new(tr!("Lokale Pakete")).size(15.5).color(pal().text));
+        ui.label(RichText::new(tr!("Local packages")).size(15.5).color(pal().text));
     });
     group(ui, |ui| {
         note(
             ui,
             tr!(
-                "Registrieren Sie einen Ordner als Namespace. Ein Ordner mit meine_lib/<version>/, registriert als „privat“, wird als @privat/meine_lib:<version> importiert. Beim Entfernen wird nur die Zuordnung vergessen – Ihre Dateien bleiben unangetastet."
+                "Register a folder as a namespace. A folder containing my_lib/<version>/, registered as “private”, is imported as @private/my_lib:<version>. Removing it only forgets the link – your files stay untouched."
             ),
         );
         let row = vec2(ui.available_width(), CONTROL_H);
         ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
-            if ui.add(Button::new(tr!("Ordner verknüpfen …"))).clicked()
+            if ui.add(Button::new(tr!("Link folder…"))).clicked()
                 && let Some(dir) = rfd::FileDialog::new().pick_folder()
             {
                 let ns = if app.namespace_input.trim().is_empty() {
@@ -1025,7 +1022,7 @@ fn packages_tab(app: &mut App, ui: &mut Ui) {
         });
         ui.add_space(8.0);
         if app.settings.local_namespaces.is_empty() {
-            ui.vertical_centered(|ui| ui.label(RichText::new(tr!("Noch keine Namespaces registriert")).color(pal().faint)));
+            ui.vertical_centered(|ui| ui.label(RichText::new(tr!("No namespaces registered yet")).color(pal().faint)));
             ui.add_space(8.0);
         }
         let mut remove = None;
@@ -1034,7 +1031,7 @@ fn packages_tab(app: &mut App, ui: &mut Ui) {
                 ui.label(RichText::new(format!("@{ns}")).font(bold(14.5)).color(pal().text));
                 ui.label(RichText::new(tilde(dir)).size(12.5).color(pal().dim));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.add(ToolButton::new(Icon::Trash, tr!("Zuordnung entfernen"))).clicked() {
+                    if ui.add(ToolButton::new(Icon::Trash, tr!("Remove link"))).clicked() {
                         remove = Some(i);
                     }
                 });
@@ -1056,17 +1053,14 @@ fn packages_tab(app: &mut App, ui: &mut Ui) {
 
 /// Local packages live in `<data dir>/typst/packages/<namespace>`; we link the chosen folder there.
 fn link_namespace(ns: &str, dir: &std::path::Path) -> Result<(), String> {
-    let base = dirs::data_dir()
-        .ok_or(tr!("Kein Datenordner gefunden"))?
-        .join("typst")
-        .join("packages");
+    let base = dirs::data_dir().ok_or(tr!("No data folder found"))?.join("typst").join("packages");
     std::fs::create_dir_all(&base).map_err(|e| e.to_string())?;
     let link = base.join(ns);
     if link.exists() || link.is_symlink() {
         if link.is_symlink() {
             std::fs::remove_file(&link).map_err(|e| e.to_string())?;
         } else {
-            return Err(tr!("Der Namespace „{ns}“ ist bereits ein echter Ordner.", ns: ns));
+            return Err(tr!("The namespace “{ns}” already is a real folder.", ns: ns));
         }
     }
     #[cfg(unix)]
@@ -1076,6 +1070,6 @@ fn link_namespace(ns: &str, dir: &std::path::Path) -> Result<(), String> {
     #[cfg(not(unix))]
     {
         let _ = dir;
-        Err(tr!("Lokale Pakete werden auf diesem System nicht unterstützt.").into())
+        Err(tr!("Local packages are not supported on this system.").into())
     }
 }

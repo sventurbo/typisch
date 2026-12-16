@@ -1,5 +1,5 @@
 //! The interface of the Zotero reference sync (see `refsync.rs`): the account in the settings,
-//! the "Aus Zotero synchronisieren" dialog and the bar above a synced file in the editor.
+//! the "Sync from Zotero" dialog and the bar above a synced file in the editor.
 
 use std::time::Duration;
 
@@ -34,9 +34,9 @@ fn ok_color() -> Color32 {
 
 // ------------------------------------------------------------------ settings
 
-/// The "Konten" page of the settings.
+/// The "Accounts" page of the settings.
 pub fn accounts_tab(app: &mut App, ui: &mut Ui) {
-    section(ui, tr!("Verbindungen zu anderen Diensten"));
+    section(ui, tr!("Connections to other services"));
     group(ui, |ui| {
         ui.horizontal(|ui| {
             ui.set_min_height(44.0);
@@ -46,13 +46,13 @@ pub fn accounts_tab(app: &mut App, ui: &mut Ui) {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| match app.refsync.account() {
                 Some(a) => {
                     ui.label(
-                        RichText::new(tr!("Verbunden als {name}", name: a.label()))
+                        RichText::new(tr!("Connected as {name}", name: a.label()))
                             .size(14.0)
                             .color(ok_color()),
                     );
                 }
                 None => {
-                    ui.label(RichText::new(tr!("Nicht verbunden")).size(14.0).color(pal().dim));
+                    ui.label(RichText::new(tr!("Not connected")).size(14.0).color(pal().dim));
                 }
             });
         });
@@ -72,30 +72,30 @@ fn connected_info(app: &mut App, ui: &mut Ui) {
     note(
         ui,
         &tr!(
-            "Typisch liest die Bibliothek und die Gruppen von {name} ({username}) und hält damit Literaturdateien in deinen Projekten aktuell. Neue Dateien legst du in der Dateiliste über „Aus Zotero synchronisieren …“ an.",
+            "Typisch reads the library and the groups of {name} ({username}) and uses them to keep bibliography files in your projects up to date. Create new files in the file list with “Sync from Zotero…”.",
             name: account.label(),
             username: account.username
         ),
     );
     match files {
         0 => {}
-        1 => note(ui, tr!("1 Datei wird aus Zotero synchronisiert.")),
-        n => note(ui, &tr!("{n} Dateien werden aus Zotero synchronisiert.", n: n)),
+        1 => note(ui, tr!("1 file is synced from Zotero.")),
+        n => note(ui, &tr!("{n} files are synced from Zotero.", n: n)),
     }
     ui.add_space(4.0);
     let mut disconnect = false;
     ui.horizontal(|ui| {
         // Not while a new key is being checked (that would undo the disconnect a moment later).
         if ui
-            .add_enabled(!app.refsync.connecting, Button::new(tr!("Verbindung trennen")))
+            .add_enabled(!app.refsync.connecting, Button::new(crate::i18n::tc("Disconnect", "Zotero")))
             .clicked()
         {
             disconnect = true;
         }
         let label = if app.refsync.replacing_key {
-            tr!("Nicht ersetzen")
+            tr!("Don't replace")
         } else {
-            tr!("Schlüssel ersetzen …")
+            tr!("Replace key…")
         };
         if ui.add(Button::new(label)).clicked() {
             app.refsync.replacing_key = !app.refsync.replacing_key;
@@ -104,7 +104,7 @@ fn connected_info(app: &mut App, ui: &mut Ui) {
             }
             app.refsync.connect_error = None;
         }
-        if ui.add(Button::new(tr!("Schlüssel bei Zotero verwalten …"))).clicked() {
+        if ui.add(Button::new(tr!("Manage keys at Zotero…"))).clicked() {
             ui.ctx().open_url(egui::OpenUrl::new_tab(zotero::KEYS_URL));
         }
     });
@@ -113,7 +113,7 @@ fn connected_info(app: &mut App, ui: &mut Ui) {
         sep(ui);
         note(
             ui,
-            tr!("Ein neuer Schlüssel, etwa wenn der alte widerrufen wurde. Alle synchronisierten Dateien bleiben verbunden."),
+            tr!("A new key, for example when the old one was revoked. All synced files stay connected."),
         );
         connect_form(app, ui, "replace", false);
         sep(ui);
@@ -121,12 +121,12 @@ fn connected_info(app: &mut App, ui: &mut Ui) {
     note(
         ui,
         tr!(
-            "Beim Trennen wird der Schlüssel von diesem Rechner gelöscht, und alle synchronisierten Literaturdateien werden zu normalen Textdateien, die du selbst bearbeiten kannst."
+            "Disconnecting deletes the key from this computer, and all synced bibliography files become normal text files that you can edit yourself."
         ),
     );
     if disconnect {
         app.refsync.disconnect();
-        app.toast(tr!("Die Verbindung zu Zotero wurde getrennt."), true);
+        app.toast(tr!("Zotero was disconnected."), true);
     }
 }
 
@@ -136,24 +136,24 @@ fn connect_form(app: &mut App, ui: &mut Ui, id: &str, focus: bool) {
         note(
             ui,
             tr!(
-                "Verbinde dein Zotero-Konto, um Literaturverzeichnisse aus deiner Bibliothek, einer Sammlung oder einer Gruppe als BibLaTeX-Datei in deine Projekte zu übernehmen. Typisch hält sie danach automatisch aktuell."
+                "Connect your Zotero account to bring bibliographies from your library, a collection or a group into your projects as a BibLaTeX file. Typisch then keeps them up to date automatically."
             ),
         );
     }
     ui.add_space(4.0);
-    step(ui, "1", tr!("Einen Schlüssel mit Lesezugriff bei Zotero erstellen:"));
+    step(ui, "1", tr!("Create a key with read access at Zotero:"));
     ui.horizontal(|ui| {
         ui.add_space(26.0);
-        if ui.add(Button::new(tr!("Schlüssel bei Zotero erstellen …"))).clicked() {
+        if ui.add(Button::new(tr!("Create key at Zotero…"))).clicked() {
             ui.ctx().open_url(egui::OpenUrl::new_tab(zotero::NEW_KEY_URL));
         }
     });
     ui.horizontal(|ui| {
         ui.add_space(26.0);
-        ui.vertical(|ui| note(ui, tr!("Die Seite öffnet sich im Browser, die Rechte (nur lesen) sind schon gesetzt. Unten auf „Save Key“ klicken und den angezeigten Schlüssel kopieren.")));
+        ui.vertical(|ui| note(ui, tr!("The page opens in the browser with the permissions (read only) already set. Click “Save Key” at the bottom and copy the key that is shown.")));
     });
     ui.add_space(4.0);
-    step(ui, "2", tr!("Den Schlüssel hier einfügen:"));
+    step(ui, "2", tr!("Paste the key here:"));
     let mut go = false;
     let row = vec2(ui.available_width(), CONTROL_H);
     ui.allocate_ui_with_layout(row, Layout::left_to_right(Align::Center), |ui| {
@@ -162,13 +162,7 @@ fn connect_form(app: &mut App, ui: &mut Ui, id: &str, focus: bool) {
         let w = (ui.available_width() - 112.0).max(120.0);
         // A new id after each use, so the field's undo history cannot bring a used key back.
         let generation = app.refsync.key_generation;
-        let resp = secret_field(
-            ui,
-            &mut app.refsync.key_input,
-            tr!("API-Schlüssel"),
-            w,
-            ("zotero-key", id, generation),
-        );
+        let resp = secret_field(ui, &mut app.refsync.key_input, tr!("API key"), w, ("zotero-key", id, generation));
         if focus {
             resp.request_focus();
         }
@@ -176,7 +170,7 @@ fn connect_form(app: &mut App, ui: &mut Ui, id: &str, focus: bool) {
             go = true;
         }
         ui.add_space(6.0);
-        if ui.add_enabled(can, Button::primary(tr!("Verbinden"))).clicked() {
+        if ui.add_enabled(can, Button::primary(tr!("Connect"))).clicked() {
             go = true;
         }
     });
@@ -187,7 +181,7 @@ fn connect_form(app: &mut App, ui: &mut Ui, id: &str, focus: bool) {
         ui.add_space(26.0);
         if app.refsync.connecting {
             ui.add(egui::Spinner::new().size(13.0).color(pal().dim));
-            ui.label(RichText::new(tr!("Wird bei Zotero geprüft …")).size(TEXT_SMALL).color(pal().dim));
+            ui.label(RichText::new(tr!("Checking with Zotero…")).size(TEXT_SMALL).color(pal().dim));
         } else if let Some(e) = app.refsync.connect_error.clone() {
             ui.vertical(|ui| error_text(ui, &e));
         }
@@ -195,9 +189,9 @@ fn connect_form(app: &mut App, ui: &mut Ui, id: &str, focus: bool) {
     ui.horizontal(|ui| {
         ui.add_space(26.0);
         let stored = if cfg!(target_os = "macos") {
-            tr!("Der Schlüssel wird im Schlüsselbund von macOS gespeichert und nur an api.zotero.org gesendet.")
+            tr!("The key is stored in the macOS keychain and only sent to api.zotero.org.")
         } else {
-            tr!("Der Schlüssel wird nur für dich lesbar in deinem Konfigurationsordner gespeichert und nur an api.zotero.org gesendet.")
+            tr!("The key is stored in your configuration folder, readable only by you, and only sent to api.zotero.org.")
         };
         ui.vertical(|ui| note(ui, stored));
     });
@@ -213,7 +207,7 @@ fn step(ui: &mut Ui, n: &str, text: &str) {
     });
 }
 
-/// Opens the settings on the "Konten" page.
+/// Opens the settings on the "Accounts" page.
 pub fn open_accounts(app: &mut App, ctx: &egui::Context) {
     app.settings_tab = SettingsTab::Accounts;
     if app.settings_open && app.screenshot.is_none() {
@@ -226,7 +220,7 @@ pub fn open_accounts(app: &mut App, ctx: &egui::Context) {
 
 // ------------------------------------------------------------------ dialog
 
-/// "Aus Zotero synchronisieren": file name and what to sync, like the Typst web app.
+/// "Sync from Zotero": file name and what to sync, like the Typst web app.
 pub fn create_dialog(app: &mut App, ctx: &egui::Context) {
     let Some(root) = app.project.as_ref().map(|p| p.root.clone()) else {
         app.refsync.dialog = None;
@@ -269,12 +263,12 @@ pub fn create_dialog(app: &mut App, ctx: &egui::Context) {
                 ui.painter().text(
                     row.center(),
                     Align2::CENTER_CENTER,
-                    tr!("Aus Zotero synchronisieren"),
+                    tr!("Sync from Zotero"),
                     FontId::proportional(17.0),
                     pal().text_soft,
                 );
                 let x = Rect::from_center_size(pos2(row.right() - 10.0, row.center().y), vec2(28.0, 28.0));
-                if ui.put(x, ToolButton::new(Icon::Close, tr!("Schließen (Esc)"))).clicked() {
+                if ui.put(x, ToolButton::new(Icon::Close, tr!("Close (Esc)"))).clicked() {
                     close = true;
                 }
                 ui.add_space(6.0);
@@ -302,7 +296,7 @@ pub fn create_dialog(app: &mut App, ctx: &egui::Context) {
                 app.open_file(&rel);
                 app.schedule_compile(Duration::ZERO);
                 app.toast(
-                    tr!("„{rel}“ wird aus Zotero synchronisiert. Einbinden mit #bibliography(\"{path}\").", rel: rel, path: path),
+                    tr!("“{rel}” is synced from Zotero. Include it with #bibliography(\"{path}\").", rel: rel, path: path),
                     true,
                 );
             }
@@ -319,22 +313,22 @@ pub fn create_dialog(app: &mut App, ctx: &egui::Context) {
 }
 
 /// How the main file refers to `rel`: as it is from the project folder, else from the
-/// project root ("/literatur.bib"), which works from any subfolder.
+/// project root ("/references.bib"), which works from any subfolder.
 fn bibliography_path(app: &App, rel: &str) -> String {
     let main_in_root = app.project.as_ref().map(|p| !p.main_rel.contains('/')).unwrap_or(true);
     if main_in_root { rel.to_string() } else { format!("/{rel}") }
 }
 
-/// The dialog's content once Zotero is connected. Returns true when "Erstellen" was chosen.
+/// The dialog's content once Zotero is connected. Returns true when "Create" was chosen.
 fn dialog_body(app: &mut App, ui: &mut Ui, inner: Rect) -> bool {
     let mut create = false;
-    ui.label(RichText::new(tr!("Dateiname")).size(TEXT).color(pal().text_soft));
+    ui.label(RichText::new(tr!("File name")).size(TEXT).color(pal().text_soft));
     ui.add_space(2.0);
     let w = ui.available_width();
     let mut enter = false;
     if let Some(d) = app.refsync.dialog.as_mut() {
         let before = d.name.clone();
-        let resp = field(ui, &mut d.name, "literatur.bib", w, Some(Icon::Document), "zotero-file-name");
+        let resp = field(ui, &mut d.name, tr!("references.bib"), w, Some(Icon::Document), "zotero-file-name");
         // Typing goes into the dialog straight away, not into the editor behind it.
         if d.focus_name {
             d.focus_name = false;
@@ -348,18 +342,14 @@ fn dialog_body(app: &mut App, ui: &mut Ui, inner: Rect) -> bool {
         }
     }
     let name = app.refsync.dialog.as_ref().map(|d| d.name.clone()).unwrap_or_default();
-    let shown = bibliography_path(app, &refsync::clean_rel(&name).unwrap_or_else(|_| "literatur.bib".into()));
+    let shown = bibliography_path(app, &refsync::clean_rel(&name).unwrap_or_else(|_| tr!("references.bib").into()));
     ui.add_space(2.0);
     note(
         ui,
-        &tr!("Eine BibLaTeX-Datei im Projekt, schreibgeschützt und automatisch aktuell. Einbinden mit #bibliography(\"{shown}\").", shown: shown),
+        &tr!("A BibLaTeX file in the project, read-only and kept up to date automatically. Include it with #bibliography(\"{shown}\").", shown: shown),
     );
     ui.add_space(6.0);
-    ui.label(
-        RichText::new(tr!("Was soll synchronisiert werden?"))
-            .size(TEXT)
-            .color(pal().text_soft),
-    );
+    ui.label(RichText::new(tr!("What should be synced?")).size(TEXT).color(pal().text_soft));
     ui.add_space(4.0);
 
     // The list takes the room the footer leaves.
@@ -398,11 +388,7 @@ fn dialog_body(app: &mut App, ui: &mut Ui, inner: Rect) -> bool {
                 }
             }
             let col = if has_children { pal().text } else { pal().faint };
-            ui.label(
-                RichText::new(tr!("Einträge aus Unter-Sammlungen einbeziehen"))
-                    .size(14.0)
-                    .color(col),
-            );
+            ui.label(RichText::new(tr!("Include entries from subcollections")).size(14.0).color(col));
         });
     });
     ui.add_space(6.0);
@@ -427,13 +413,10 @@ fn dialog_body(app: &mut App, ui: &mut Ui, inner: Rect) -> bool {
             });
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui
-                .add_enabled(can_create, Button::primary(tr!("Erstellen & synchronisieren")))
-                .clicked()
-            {
+            if ui.add_enabled(can_create, Button::primary(tr!("Create & sync"))).clicked() {
                 create = true;
             }
-            if ui.add(Button::new(tr!("Abbrechen"))).clicked() {
+            if ui.add(Button::new(tr!("Cancel"))).clicked() {
                 app.refsync.dialog = None;
             }
         });
@@ -451,7 +434,7 @@ fn source_list(app: &mut App, ui: &mut Ui) -> bool {
             ui.vertical_centered(|ui| {
                 ui.label(RichText::new(e).size(TEXT_SMALL).color(pal().error));
                 ui.add_space(8.0);
-                if ui.add(Button::new(tr!("Erneut versuchen"))).clicked() {
+                if ui.add(Button::new(tr!("Try again"))).clicked() {
                     app.refsync.libraries = None;
                     app.refsync.request_libraries();
                 }
@@ -467,7 +450,7 @@ fn source_list(app: &mut App, ui: &mut Ui) -> bool {
                 ui.add(egui::Spinner::new().size(18.0).color(pal().dim));
                 ui.add_space(6.0);
                 ui.label(
-                    RichText::new(tr!("Bibliotheken werden von Zotero geladen …"))
+                    RichText::new(tr!("Loading libraries from Zotero…"))
                         .size(TEXT_SMALL)
                         .color(pal().dim),
                 );
@@ -506,7 +489,7 @@ fn source_list(app: &mut App, ui: &mut Ui) -> bool {
             );
             let right = match &lib.error {
                 Some(e) => e.clone(),
-                None => tr!("ganze Bibliothek").to_string(),
+                None => tr!("entire library").to_string(),
             };
             ui.painter().text(
                 pos2(r.right() - 10.0, r.center().y),
@@ -589,7 +572,7 @@ pub fn sync_bar(app: &mut App, ui: &mut Ui, rect: Rect, rel: &str) {
     let error = if connected {
         file.error.clone()
     } else {
-        Some(tr!("Zotero ist nicht verbunden – die Datei wird nicht aktualisiert.").to_string())
+        Some(tr!("Zotero is not connected – the file is not being updated.").to_string())
     };
     let mut sync_now = false;
     let mut detach = false;
@@ -607,23 +590,27 @@ pub fn sync_bar(app: &mut App, ui: &mut Ui, rect: Rect, rel: &str) {
             }
             // Right-hand side first, so a long source name gets shortened instead.
             let status = if busy {
-                tr!("Wird synchronisiert …").to_string()
+                tr!("Syncing…").to_string()
             } else {
                 match file.last_sync {
-                    Some(t) => tr!("Zuletzt synchronisiert {ago}", ago: refsync::ago(t, refsync::now_secs())),
-                    None => tr!("Noch nicht synchronisiert").to_string(),
+                    Some(t) => tr!("Last synced {ago}", ago: refsync::ago(t, refsync::now_secs())),
+                    None => tr!("Not synced yet").to_string(),
                 }
             };
-            let status_w = ui.fonts_mut(|f| f.layout_no_wrap(status.clone(), FontId::proportional(TEXT_SMALL), pal().dim).size().x);
+            let status_w = ui.fonts_mut(|f| {
+                f.layout_no_wrap(status.clone(), FontId::proportional(TEXT_SMALL), pal().dim)
+                    .size()
+                    .x
+            });
             let right_w = status_w + 2.0 * (28.0 + TOOL_GAP) + if connected { 0.0 } else { 110.0 } + 24.0;
             let left_w = (ui.available_width() - right_w).max(60.0);
             let (text, color, tip) = match &error {
                 Some(e) => (e.clone(), pal().error, e.clone()),
                 None => (
-                    tr!("Schreibgeschützt · aus Zotero: {source}", source: file.source),
+                    tr!("Read-only · from Zotero: {source}", source: file.source),
                     pal().text_soft,
                     tr!(
-                        "Diese Datei wird aus Zotero synchronisiert ({source}) und kann hier nicht bearbeitet werden.\n{entries}. Zum Bearbeiten die Synchronisierung trennen.",
+                        "This file is synced from Zotero ({source}) and cannot be edited here.\n{entries}. Stop syncing to edit it.",
                         source: file.source,
                         entries: entries_text(file.entries as u64)
                     ),
@@ -631,20 +618,27 @@ pub fn sync_bar(app: &mut App, ui: &mut Ui, rect: Rect, rel: &str) {
             };
             ui.allocate_ui(vec2(left_w, ui.available_height()), |ui| {
                 ui.horizontal_centered(|ui| {
-                    ui.add(egui::Label::new(RichText::new(text).size(TEXT_SMALL).color(color)).truncate()).on_hover_text(tip);
+                    ui.add(egui::Label::new(RichText::new(text).size(TEXT_SMALL).color(color)).truncate())
+                        .on_hover_text(tip);
                 });
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = TOOL_GAP;
-                if ui.add(ToolButton::new(Icon::Unlink, tr!("Synchronisierung trennen – die Datei wird zu einer normalen, bearbeitbaren Datei"))).clicked() {
+                if ui
+                    .add(ToolButton::new(
+                        Icon::Unlink,
+                        tr!("Stop syncing – the file becomes a normal, editable file"),
+                    ))
+                    .clicked()
+                {
                     detach = true;
                 }
                 if connected {
-                    let tip = if busy { tr!("Wird gerade synchronisiert") } else { tr!("Jetzt synchronisieren") };
+                    let tip = if busy { tr!("Syncing right now") } else { tr!("Sync now") };
                     if ui.add_enabled(!busy, ToolButton::new(Icon::Sync, tip)).clicked() {
                         sync_now = true;
                     }
-                } else if ui.add(Button::new(tr!("Verbinden …"))).clicked() {
+                } else if ui.add(Button::new(tr!("Connect…"))).clicked() {
                     connect = true;
                 }
                 ui.add_space(6.0);
@@ -659,10 +653,7 @@ pub fn sync_bar(app: &mut App, ui: &mut Ui, rect: Rect, rel: &str) {
     }
     if detach {
         app.refsync.detach(&root, rel);
-        app.toast(
-            tr!("„{rel}“ ist jetzt eine normale Datei und wird nicht mehr synchronisiert.", rel: rel),
-            true,
-        );
+        app.toast(tr!("“{rel}” is now a normal file and is no longer synced.", rel: rel), true);
     }
     if connect {
         open_accounts(app, ui.ctx());
@@ -690,9 +681,9 @@ pub fn file_badge(app: &App, ui: &Ui, resp: &egui::Response, at: egui::Pos2, rel
     if resp.hovered() {
         let when = file
             .last_sync
-            .map(|t| tr!("zuletzt {ago}", ago: refsync::ago(t, refsync::now_secs())))
-            .unwrap_or_else(|| tr!("noch nicht synchronisiert").into());
-        let mut tip = format!("{}\n{}", tr!("Aus Zotero synchronisiert ({when})", when: when), file.source);
+            .map(|t| tr!("last {ago}", ago: refsync::ago(t, refsync::now_secs())))
+            .unwrap_or_else(|| tr!("not synced yet").into());
+        let mut tip = format!("{}\n{}", tr!("Synced from Zotero ({when})", when: when), file.source);
         if let Some(e) = &file.error {
             tip.push_str(&format!("\n{e}"));
         }
@@ -701,11 +692,11 @@ pub fn file_badge(app: &App, ui: &Ui, resp: &egui::Response, at: egui::Pos2, rel
     rect
 }
 
-/// "1 Eintrag", "12 Einträge"
+/// "1 entry", "12 entries"
 fn entries_text(n: u64) -> String {
     if n == 1 {
-        tr!("1 Eintrag").to_string()
+        tr!("1 entry").to_string()
     } else {
-        tr!("{n} Einträge", n: n)
+        tr!("{n} entries", n: n)
     }
 }

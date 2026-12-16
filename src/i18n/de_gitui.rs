@@ -1,0 +1,202 @@
+//! German translations for Git Sync's buttons, dialogs and settings (gitui.rs).
+
+/// English UI string → German text.
+pub const DE: &[(&str, &str)] = &[
+    // Toasts
+    ("Already up to date.", "Bereits auf dem neuesten Stand."),
+    ("Nothing to push.", "Nichts zu pushen."),
+    ("Pushed: 1 commit.", "Gepusht: 1 Commit."),
+    ("Pushed: {n} commits.", "Gepusht: {n} Commits."),
+    ("Connected to {url} ({branch}).", "Verbunden mit {url} ({branch})."),
+    ("Connected.", "Verbunden."),
+    ("The repository is disconnected.", "Die Verbindung zum Repository ist getrennt."),
+    ("Cloned to {dest}.", "Geklont nach {dest}."),
+    ("Pulled 1 commit.", "1 Commit geholt."),
+    ("Pulled {n} commits.", "{n} Commits geholt."),
+    (" Merged: {files} – please check.", " Zusammengeführt: {files} – bitte prüfen."),
+    (" Taken from the repository: {files}.", " Aus dem Repository übernommen: {files}."),
+    (" Kept your version: {files}.", " Deine Version behalten: {files}."),
+    (
+        "The folder already matches the repository's state.",
+        "Der Ordner entspricht bereits dem Stand im Repository.",
+    ),
+    ("Reset to the repository's state.", "Auf den Stand des Repositorys zurückgesetzt."),
+    (
+        "Reset to the repository's state. The previous state is backed up under {backup}.",
+        "Auf den Stand des Repositorys zurückgesetzt. Der vorherige Stand ist gesichert unter {backup}.",
+    ),
+    (
+        "One moment – the Git status is still being read.",
+        "Einen Moment – der Git-Status wird noch gelesen.",
+    ),
+    // Ages
+    ("just now", "gerade eben"),
+    ("1 minute ago", "vor 1 Minute"),
+    ("{n} minutes ago", "vor {n} Minuten"),
+    ("1 hour ago", "vor 1 Stunde"),
+    ("{n} hours ago", "vor {n} Stunden"),
+    ("1 day ago", "vor 1 Tag"),
+    ("{n} days ago", "vor {n} Tagen"),
+    ("{n} weeks ago", "vor {n} Wochen"),
+    // Toolbar buttons
+    ("Push Changes", "Änderungen hochladen (Push)"),
+    ("No local changes", "Keine lokalen Änderungen"),
+    ("1 changed file", "1 geänderte Datei"),
+    ("{n} changed files", "{n} geänderte Dateien"),
+    ("Last pushed {ago}", "Zuletzt gepusht {ago}"),
+    ("Last check failed: {e}", "Letzte Prüfung fehlgeschlagen: {e}"),
+    ("Up to date", "Auf dem neuesten Stand"),
+    ("1 new commit in the repository", "1 neuer Commit im Repository"),
+    ("{n} new commits in the repository", "{n} neue Commits im Repository"),
+    // Pull dialog
+    ("Pull changes", "Änderungen holen"),
+    (
+        "Some files were changed both here and in the repository. Which version should be used?",
+        "Einige Dateien wurden hier und im Repository geändert. Was soll übernommen werden?",
+    ),
+    ("Apply", "Übernehmen"),
+    (
+        "This file was changed both here and in the repository.",
+        "Diese Datei wurde hier und im Repository geändert.",
+    ),
+    ("My version", "Meine Version"),
+    ("From the repository", "Aus dem Repository"),
+    (
+        "Deleted in the repository, but edited here.",
+        "Im Repository gelöscht, hier aber bearbeitet.",
+    ),
+    ("Keep", "Behalten"),
+    ("Delete", "Löschen"),
+    (
+        "Newly created both here and in the repository.",
+        "Hier und im Repository neu angelegt.",
+    ),
+    // Push dialog
+    ("Modified", "Geändert"),
+    ("New", "Neu"),
+    ("Deleted", "Gelöscht"),
+    ("Renamed", "Umbenannt"),
+    ("Unmerged", "Nicht zusammengeführt"),
+    ("Push changes", "Änderungen hochladen"),
+    ("1 local commit will be pushed.", "1 lokaler Commit wird hochgeladen."),
+    ("{n} local commits will be pushed.", "{n} lokale Commits werden hochgeladen."),
+    ("No changes to push.", "Keine Änderungen zum Hochladen."),
+    ("Commit message", "Commit-Nachricht"),
+    ("What has changed?", "Was hat sich geändert?"),
+    ("First Last", "Vorname Nachname"),
+    ("Email address", "E-Mail-Adresse"),
+    ("Pull now", "Jetzt holen (Pull)"),
+    ("Push", "Pushen"),
+    // Reset dialog
+    ("Reset to the repository's state?", "Auf Stand des Repositorys zurücksetzen?"),
+    (
+        "The project folder is restored exactly as it is in the repository {from}.",
+        "Der Projektordner wird wieder genau so hergestellt, wie er im Repository {from} liegt.",
+    ),
+    (
+        "1 local commit that has not been pushed yet",
+        "1 lokaler Commit, der noch nicht hochgeladen ist",
+    ),
+    (
+        "{n} local commits that have not been pushed yet",
+        "{n} lokale Commits, die noch nicht hochgeladen sind",
+    ),
+    (
+        "These local changes will be lost:",
+        "Diese lokalen Änderungen gehen dabei verloren:",
+    ),
+    ("Also: {commits}.", "Außerdem: {commits}."),
+    ("This will be lost: {commits}.", "Dabei geht verloren: {commits}."),
+    (
+        "Typisch knows of no local changes. Should there be any after all, they will be lost.",
+        "Typisch kennt keine lokalen Änderungen. Sollte es doch welche geben, gehen sie verloren.",
+    ),
+    (
+        "Files that Git ignores are kept. The previous state is backed up in the repository folder under refs/typisch/backup.",
+        "Dateien, die Git ignoriert, bleiben erhalten. Der bisherige Stand wird im Repository-Ordner unter refs/typisch/backup gesichert.",
+    ),
+    ("Reset", "Zurücksetzen"),
+    // Connect and clone dialogs
+    ("Connect to a Git repository", "Mit Git-Repository verbinden"),
+    (
+        "Connect this project to a repository on GitHub, GitLab or another Git server. The repository must already exist.",
+        "Verbinde dieses Projekt mit einem Repository auf GitHub, GitLab oder einem anderen Git-Server. Das Repository muss bereits existieren.",
+    ),
+    ("Repository address", "Repository-Adresse"),
+    (
+        "If the branch already holds files with different content, choose a new branch – or clone the repository as a new project.",
+        "Liegen im Branch schon Dateien mit anderem Inhalt, wähle einen neuen Branch – oder klone das Repository als neues Projekt.",
+    ),
+    ("Connect", "Verbinden"),
+    ("Clone repository", "Repository klonen"),
+    ("Default branch", "Standard-Branch"),
+    ("Folder name", "Ordnername"),
+    ("Location", "Speicherort"),
+    ("Change…", "Ändern …"),
+    ("Clone", "Klonen"),
+    ("Choose a Location for the Repository", "Speicherort für das Repository wählen"),
+    // Sign-in dialogs
+    ("SSH key not accepted", "SSH-Schlüssel nicht akzeptiert"),
+    (
+        "The server rejected your SSH key, or none is loaded. Add it with “ssh-add” or use an HTTPS address.",
+        "Der Server hat deinen SSH-Schlüssel abgelehnt oder es ist keiner geladen. Füge ihn mit „ssh-add“ hinzu oder verwende eine HTTPS-Adresse.",
+    ),
+    ("The server rejected the SSH key.", "Der Server hat den SSH-Schlüssel abgelehnt."),
+    ("Sign in to {host}", "Anmeldung bei {host}"),
+    (
+        "Typisch needs credentials for this repository. After a successful sign-in, Git stores them in the keychain (if set up).",
+        "Typisch braucht Zugangsdaten für dieses Repository. Git speichert sie nach erfolgreicher Anmeldung im Schlüsselbund (falls eingerichtet).",
+    ),
+    ("Username", "Benutzername"),
+    ("Token or password", "Token oder Passwort"),
+    ("Create access token…", "Zugangstoken erstellen …"),
+    (
+        "For GitHub and GitLab, use an access token instead of the password.",
+        "Bei GitHub und GitLab ein Zugangstoken statt des Passworts verwenden.",
+    ),
+    ("Sign-in failed.", "Anmeldung fehlgeschlagen."),
+    ("Sign in", "Anmelden"),
+    // Settings
+    ("This project", "Dieses Projekt"),
+    (
+        "Used for your commits. Leave empty to use the details from the Git configuration.",
+        "Wird für deine Commits verwendet. Leer lassen, um die Angaben aus der Git-Konfiguration zu nutzen.",
+    ),
+    ("Sync", "Abgleich"),
+    ("Check for changes automatically", "Automatisch nach Änderungen suchen"),
+    (
+        "Checks every 5 minutes whether the repository has new changes and shows their number on the Pull button.",
+        "Prüft alle 5 Minuten, ob es im Repository neue Änderungen gibt, und zeigt ihre Anzahl am Pull-Knopf.",
+    ),
+    ("Sign-in", "Anmeldung"),
+    (
+        "Typisch uses your Git's credentials (keychain or SSH key). For HTTPS addresses, Typisch asks for an access token when needed.",
+        "Typisch verwendet die Anmeldedaten deines Git (Schlüsselbund oder SSH-Schlüssel). Für HTTPS-Adressen fragt Typisch bei Bedarf nach einem Zugangstoken.",
+    ),
+    ("Forget credentials", "Zugangsdaten vergessen"),
+    (
+        "Open a project to connect it to a Git repository.",
+        "Öffne ein Projekt, um es mit einem Git-Repository zu verbinden.",
+    ),
+    (
+        "Git is not installed. Install the Xcode Command Line Tools with “xcode-select --install” in the terminal.",
+        "Git ist nicht installiert. Installiere die Xcode Command Line Tools mit „xcode-select --install“ im Terminal.",
+    ),
+    ("Install Git to use this feature.", "Installiere Git, um diese Funktion zu nutzen."),
+    ("Connect to repository…", "Mit Repository verbinden …"),
+    ("{branch} (no commits yet)", "{branch} (noch ohne Commits)"),
+    ("Last push", "Letzter Push"),
+    ("never", "noch nie"),
+    ("Local changes", "Lokale Änderungen"),
+    (
+        "The branch does not exist in the repository yet – the first push creates it.",
+        "Den Branch gibt es im Repository noch nicht – der erste Push legt ihn an.",
+    ),
+    ("Disconnect…", "Verbindung trennen …"),
+    ("Disconnect?", "Verbindung trennen?"),
+    (
+        "Pull and Push will no longer be available. The folder and its history are kept.",
+        "Pull und Push sind danach nicht mehr verfügbar. Der Ordner und seine Versionsgeschichte bleiben erhalten.",
+    ),
+    ("Disconnect", "Trennen"),
+];

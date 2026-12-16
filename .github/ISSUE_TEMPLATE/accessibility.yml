@@ -54,7 +54,7 @@ body:
     id: version
     attributes:
       label: Typisch version
-      description: Shown on the start screen and under „Einstellungen …“ → „Über Typisch“.
+      description: Shown on the start screen and under “Settings…” → “About Typisch”.
       placeholder: 0.1.0 (November 2026)
     validations:
       required: true
