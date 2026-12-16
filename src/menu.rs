@@ -441,7 +441,7 @@ impl NativeMenu {
         // Clicks (menu bar and pop-up menus) arrive on the menu's own callback; queue them and
         // wake the app up.
         let ctx = ctx.clone();
-        muda::MenuEvent::set_event_handler(Some(move |event: muda::MenuEvent| {
+        muda::MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |event: muda::MenuEvent| {
             if let Ok(mut q) = MENU_EVENTS.lock() {
                 q.push(event.id().clone());
                 if q.len() > 64 {
@@ -449,7 +449,7 @@ impl NativeMenu {
                 }
             }
             ctx.request_repaint();
-        }));
+        })));
         Some(Self {
             _menu: menu,
             items,
