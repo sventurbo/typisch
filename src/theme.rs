@@ -481,7 +481,7 @@ impl Palette {
             v.window_fill = p.window;
             v.extreme_bg_color = mix(p.editor_bg, p.surface, 0.5);
             v.faint_bg_color = p.group;
-            v.code_bg_color = p.surface;
+            v.code.bg_color = p.surface;
             v.window_corner_radius = (crate::widgets::RADIUS_XL as u8).into();
             v.window_stroke = Stroke::new(1.0_f32, p.separator);
             // No drop shadows: dialogs and menus get a thin border instead.
