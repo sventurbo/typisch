@@ -281,7 +281,7 @@ pub fn templates(app: &mut App, ui: &mut Ui) {
                             );
                             let inner = tr.shrink(24.0);
                             if let Some(tex) = app.thumbs.get(t.name) {
-                                let size = tex.size_vec2();
+                                let size = tex.resolution_vec2();
                                 let s = (inner.width() / size.x).min(inner.height() / size.y);
                                 let ir = Rect::from_center_size(inner.center(), size * s);
                                 ui.painter()

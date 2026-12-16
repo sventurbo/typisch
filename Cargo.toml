@@ -2,7 +2,7 @@
 name = "typisch"
 version = "0.1.0"
 edition = "2024"
-# The oldest Rust that builds Typisch: what the newest dependency asks for (egui/eframe 0.37).
+# The oldest Rust that builds Typisch: what the newest dependency asks for (egui/eframe 0.38).
 # CI checks it; raise it together with a dependency that needs more.
 rust-version = "1.95"
 description = "Typst-Editor mit Live-Vorschau – zuerst für macOS"
@@ -70,5 +70,5 @@ security-framework = "3"
 
 # Linux is a secondary target: its window-system support is only pulled in there.
 [target.'cfg(target_os = "linux")'.dependencies]
-eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
 arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }

@@ -1273,9 +1273,9 @@ impl App {
             self.shot_requested = true;
             let shot_ctx = ctx.clone();
             ctx.request_screenshot(move |image| {
-                let [w, h] = image.size;
+                let [w, h] = image.resolution();
                 let mut buf = image::RgbaImage::new(w as u32, h as u32);
-                for (i, px) in image.pixels.iter().enumerate() {
+                for (i, px) in image.pixels().iter().enumerate() {
                     let [r, g, b, a] = px.to_srgba_unmultiplied();
                     buf.put_pixel((i % w) as u32, (i / w) as u32, image::Rgba([r, g, b, a]));
                 }
