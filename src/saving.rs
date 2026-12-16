@@ -17,20 +17,20 @@ pub struct SaveConflict {
     pub kind: Conflict,
 }
 
-const CANCEL: &str = "Abbrechen";
-const RELOAD: &str = "Neu laden";
-const OVERWRITE: &str = "Überschreiben";
-const CLOSE_TAB: &str = "Tab schließen";
-const RECREATE: &str = "Wieder anlegen";
+const CANCEL: &str = "Cancel";
+const RELOAD: &str = "Reload";
+const OVERWRITE: &str = "Overwrite";
+const CLOSE_TAB: &str = "Close Tab";
+const RECREATE: &str = "Create again";
 
 /// The answers above name the buttons for the code and the tests; this is what the buttons show.
 fn shown(answer: &str) -> &'static str {
     match answer {
-        RELOAD => tr!("Neu laden"),
-        OVERWRITE => tr!("Überschreiben"),
-        CLOSE_TAB => tr!("Tab schließen"),
-        RECREATE => tr!("Wieder anlegen"),
-        _ => tr!("Abbrechen"),
+        RELOAD => tr!("Reload"),
+        OVERWRITE => tr!("Overwrite"),
+        CLOSE_TAB => tr!("Close Tab"),
+        RECREATE => tr!("Create again"),
+        _ => tr!("Cancel"),
     }
 }
 
@@ -103,7 +103,7 @@ impl App {
                 false
             }
             Err(SaveError::Io(e)) => {
-                self.toast(tr!("„{rel}“ konnte nicht gespeichert werden: {e}", rel: rel, e: e), false);
+                self.toast(tr!("“{rel}” could not be saved: {e}", rel: rel, e: e), false);
                 false
             }
         }
@@ -142,7 +142,7 @@ impl App {
         } else if !std::mem::replace(&mut self.close_warned, true) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             if let Some((message, ..)) = self.toast.as_mut() {
-                message.push_str(tr!(" Noch einmal schließen beendet Typisch ohne diese Änderungen."));
+                message.push_str(tr!(" Closing again quits Typisch without these changes."));
             }
         }
     }
@@ -155,7 +155,7 @@ impl App {
                 if self.reload_from_disk(rel, ctx) {
                     self.schedule_compile(Duration::ZERO);
                 } else {
-                    self.toast(tr!("„{rel}“ ließ sich nicht neu laden.", rel: rel), false);
+                    self.toast(tr!("“{rel}” could not be reloaded.", rel: rel), false);
                 }
             }
             OVERWRITE | RECREATE => {
@@ -175,7 +175,7 @@ impl App {
     }
 }
 
-/// "Die Datei wurde außerhalb von Typisch geändert": load it again or overwrite it.
+/// "The file was changed outside Typisch": load it again or overwrite it.
 pub fn conflict_dialog(app: &mut App, ctx: &egui::Context) {
     let Some(SaveConflict { rel, kind }) = app.save_conflict.as_ref() else {
         return;
@@ -188,20 +188,17 @@ pub fn conflict_dialog(app: &mut App, ctx: &egui::Context) {
     }
     let (heading, text, discard, keep) = match kind {
         Conflict::Changed => (
-            tr!("„{rel}“ wurde außerhalb von Typisch geändert", rel: rel),
+            tr!("“{rel}” was changed outside Typisch", rel: rel),
             tr!(
-                "Ein anderes Programm hat die Datei geändert, während du sie hier bearbeitet hast. „Neu laden“ zeigt die Datei, \
-                 wie sie jetzt auf der Festplatte liegt, und verwirft deine ungespeicherten Änderungen. „Überschreiben“ \
-                 speichert deinen Stand und ersetzt damit die Änderung des anderen Programms."
+                "Another program changed the file while you were editing it here. “Reload” shows the file as it now is on disk and discards your unsaved changes. “Overwrite” saves your version and replaces the other program's change."
             ),
             RELOAD,
             OVERWRITE,
         ),
         Conflict::Deleted => (
-            tr!("„{rel}“ gibt es nicht mehr", rel: rel),
+            tr!("“{rel}” no longer exists", rel: rel),
             tr!(
-                "Die Datei wurde gelöscht, umbenannt oder verschoben, während du sie hier bearbeitet hast. „Wieder anlegen“ \
-                 speichert deinen Stand unter dem alten Namen. „Tab schließen“ verwirft deine ungespeicherten Änderungen."
+                "The file was deleted, renamed or moved while you were editing it here. “Create again” saves your version under the old name. “Close Tab” discards your unsaved changes."
             ),
             CLOSE_TAB,
             RECREATE,
@@ -397,7 +394,7 @@ mod tests {
         h.frame();
         assert_eq!(h.app.tab_order, ["main.typ", "kapitel.typ"]);
         assert!(
-            h.toast().contains("kapitel.typ") && h.toast().contains("nicht gespeichert"),
+            h.toast().contains("kapitel.typ") && h.toast().contains("could not be saved"),
             "{}",
             h.toast()
         );
@@ -439,7 +436,7 @@ mod tests {
         h.edit("main.typ", "auch getippt");
         // The first try to close the window is held back, so the message is seen.
         assert!(!h.close_window());
-        assert!(h.toast().contains("Noch einmal schließen"), "{}", h.toast());
+        assert!(h.toast().contains("Closing again"), "{}", h.toast());
         assert!(h.close_window(), "the second one closes");
         // The disk is writable again in time: everything is written on the way out.
         unlock(&h.dir);

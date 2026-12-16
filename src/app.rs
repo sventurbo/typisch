@@ -137,7 +137,7 @@ pub enum MenuAction {
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const RELEASE_DATE: &str = env!("TYPISCH_RELEASE_DATE");
 
-/// The release date in the interface language ("Dezember 2026" is "December 2026" in English).
+/// The release date in the interface language ("December 2026" is "Dezember 2026" in German).
 pub fn release_date() -> String {
     match RELEASE_DATE.split_once(' ') {
         Some((month, year)) => format!("{} {year}", crate::i18n::month(month)),
@@ -168,7 +168,7 @@ pub fn shortcut_label(s: &str) -> String {
     if cfg!(target_os = "macos") {
         s.replace("Mod+Shift+", "⇧⌘").replace("Mod+", "⌘")
     } else {
-        s.replace("Mod+", tr!("Strg+")).replace("Shift+", tr!("Umschalt+"))
+        s.replace("Mod+", tr!("Ctrl+")).replace("Shift+", tr!("Shift+"))
     }
 }
 
@@ -271,7 +271,7 @@ pub struct App {
     /// A file that another program changed while it had unsaved changes here: the open question
     /// what to keep (see saving.rs).
     pub save_conflict: Option<crate::saving::SaveConflict>,
-    /// The tab whose question was put off ("Abbrechen"): autosave leaves it alone until then.
+    /// The tab whose question was put off ("Cancel"): autosave leaves it alone until then.
     pub conflict_postponed: Option<String>,
     /// Closing the window was held back once because a file could not be saved.
     pub close_warned: bool,
@@ -311,10 +311,10 @@ impl App {
         } else {
             Settings::load()
         };
-        // Screenshots keep the fixed German look unless TYPISCH_LANG asks for another language;
+        // Screenshots keep the fixed English look unless TYPISCH_LANG asks for another language;
         // otherwise the language is chosen at startup already.
         if screenshot.is_some() {
-            crate::i18n::set(crate::i18n::env_lang().unwrap_or(crate::i18n::Lang::De));
+            crate::i18n::set(crate::i18n::env_lang().unwrap_or(crate::i18n::Lang::En));
         }
         // Desktop-app behaviour: Ctrl/Cmd +/- zoom the preview, not the whole interface.
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
@@ -335,11 +335,11 @@ impl App {
         if let (Some(_), Some(p)) = (&screenshot, &open) {
             app.open_path(p, &cc.egui_ctx);
         } else if screenshot.is_some() {
-            let dir = std::env::temp_dir().join("typisch-demo").join("Rechnung");
+            let dir = std::env::temp_dir().join("typisch-demo").join(tr!("Invoice"));
             let _ = std::fs::remove_dir_all(&dir);
             let _ = std::fs::create_dir_all(&dir);
-            let _ = std::fs::write(dir.join("main.typ"), crate::templates::INVOICE);
-            let _ = std::fs::write(dir.join("beispiel-unterschrift.svg"), crate::templates::SIGNATURE_SVG);
+            let _ = std::fs::write(dir.join("main.typ"), crate::templates::invoice());
+            let _ = std::fs::write(dir.join("signature.svg"), crate::templates::SIGNATURE_SVG);
             app.open_path(&dir.join("main.typ"), &cc.egui_ctx);
             // Optional view for testing other parts of the window in screenshot mode.
             match std::env::var("TYPISCH_SHOT_VIEW").unwrap_or_default().as_str() {
@@ -361,7 +361,7 @@ impl App {
                 v if v.starts_with("zotero-") => app.demo_reference_sync(v, &cc.egui_ctx),
                 "search" => {
                     app.side_tab = SideTab::Search;
-                    app.search_query = "rechnung".into();
+                    app.search_query = tr!("Invoice").to_lowercase();
                 }
                 "outline" => app.side_tab = SideTab::Outline,
                 v if v.starts_with("theme-") => {
@@ -379,7 +379,7 @@ impl App {
                         Some("templates") => app.screen = Screen::Templates,
                         Some("search") => {
                             app.side_tab = SideTab::Search;
-                            app.search_query = "rechnung".into();
+                            app.search_query = tr!("Invoice").to_lowercase();
                         }
                         Some(git_view) => {
                             crate::gitui::demo(&mut app, git_view);
@@ -392,7 +392,7 @@ impl App {
                 "problems" => {
                     app.side_tab = SideTab::Problems;
                     if let Some(d) = app.doc.as_mut() {
-                        d.text = d.text.replacen("nummer: \"2026-001\",", "nummer: \"2026-001\"", 1);
+                        d.text = d.text.replacen("\"2026-001\",", "\"2026-001\"", 1);
                     }
                 }
                 // git, git-pull, git-push, … (made-up Git Sync state; git itself never runs here).
@@ -596,7 +596,7 @@ impl App {
         self.project.as_ref().map(|p| self.refsync.is_synced(&p.root, rel)).unwrap_or(false)
     }
 
-    /// "Aus Zotero synchronisieren …"
+    /// "Sync from Zotero…"
     pub fn open_zotero_dialog(&mut self) {
         if let Some(root) = self.project.as_ref().map(|p| p.root.clone()) {
             self.refsync.open_dialog(&root);
@@ -614,9 +614,9 @@ impl App {
                     }
                 }
                 crate::refsync::Event::Failed((_, rel), msg) => self.toast(format!("{rel}: {msg}"), false),
-                crate::refsync::Event::Connected(name, false) => self.toast(tr!("Mit Zotero verbunden als {name}.", name: name), true),
+                crate::refsync::Event::Connected(name, false) => self.toast(tr!("Connected to Zotero as {name}.", name: name), true),
                 crate::refsync::Event::Connected(name, true) => self.toast(
-                    tr!("Mit Zotero verbunden als {name}. Dateien aus der Bibliothek des vorigen Kontos lassen sich damit nicht mehr synchronisieren.", name: name),
+                    tr!("Connected to Zotero as {name}. Files from the previous account's library can no longer be synced.", name: name),
                     true,
                 ),
             }
@@ -677,9 +677,10 @@ impl App {
         let Some(root) = self.project.as_ref().map(|p| p.root.clone()) else {
             return;
         };
-        let _ = std::fs::write(root.join("literatur.bib"), DEMO_BIB);
+        let header = crate::refsync::header(&format!("{} › Thesis", crate::refsync::my_library()));
+        let _ = std::fs::write(root.join("references.bib"), header + DEMO_BIB);
         self.refresh_files();
-        self.refsync.demo(&root, "literatur.bib");
+        self.refsync.demo(&root, "references.bib");
         match view {
             "zotero-dialog" => self.open_zotero_dialog_demo(&root),
             "zotero-dialog-connect" => {
@@ -694,9 +695,9 @@ impl App {
                 if let Some(f) = self.refsync.store.files.first_mut() {
                     f.error = Some(crate::zotero::Error::Forbidden.to_string());
                 }
-                self.open_file("literatur.bib");
+                self.open_file("references.bib");
             }
-            _ => self.open_file("literatur.bib"),
+            _ => self.open_file("references.bib"),
         }
         let _ = ctx;
     }
@@ -732,9 +733,9 @@ impl App {
                     self.doc = Some(OpenDoc::new(rel, text, crate::files::Stamp::of(&path).ok()));
                     self.jump_to = Some((0, 0));
                 }
-                Err(_) => self.toast(tr!("Diese Datei ist keine Textdatei."), false),
+                Err(_) => self.toast(tr!("This file is not a text file."), false),
             },
-            Err(e) => self.toast(tr!("Konnte {rel} nicht öffnen: {e}", rel: rel, e: e), false),
+            Err(e) => self.toast(tr!("Could not open {rel}: {e}", rel: rel, e: e), false),
         }
     }
 
@@ -756,12 +757,13 @@ impl App {
     pub fn create_from_template(&mut self, index: usize, ctx: &egui::Context) {
         let t = &crate::templates::TEMPLATES[index];
         let Some(parent) = rfd::FileDialog::new()
-            .set_title(tr!("Speicherort für das neue Projekt wählen"))
+            .set_title(tr!("Choose a Location for the New Project"))
             .pick_folder()
         else {
             return;
         };
-        let base = if t.source.is_empty() {
+        let source = t.document();
+        let base = if source.is_empty() {
             "Untitled".to_string()
         } else {
             crate::i18n::t(t.name).to_string()
@@ -773,12 +775,12 @@ impl App {
             n += 1;
         }
         if let Err(e) = std::fs::create_dir_all(&dir) {
-            self.toast(tr!("Ordner konnte nicht angelegt werden: {e}", e: e), false);
+            self.toast(tr!("Could not create the folder: {e}", e: e), false);
             return;
         }
-        let _ = std::fs::write(dir.join("main.typ"), t.source);
-        if t.source.contains("beispiel-unterschrift.svg") {
-            let _ = std::fs::write(dir.join("beispiel-unterschrift.svg"), crate::templates::SIGNATURE_SVG);
+        let _ = std::fs::write(dir.join("main.typ"), source);
+        if source.contains("signature.svg") {
+            let _ = std::fs::write(dir.join("signature.svg"), crate::templates::SIGNATURE_SVG);
         }
         self.open_project(dir, Some("main.typ".into()), ctx);
     }
@@ -863,8 +865,8 @@ impl App {
                     }
                 }
                 Reply::Exported(res) => match res {
-                    Ok(p) => self.toast(tr!("PDF gespeichert: {p}", p: p.display()), true),
-                    Err(e) => self.toast(tr!("Export fehlgeschlagen: {e}", e: e), false),
+                    Ok(p) => self.toast(tr!("PDF saved: {p}", p: p.display()), true),
+                    Err(e) => self.toast(tr!("Export failed: {e}", e: e), false),
                 },
                 Reply::Thumbnail { key, image } => {
                     if let Some(img) = image {
@@ -877,7 +879,7 @@ impl App {
                 }
                 Reply::Package(res) => {
                     self.pkg_message = Some(match res {
-                        Ok(s) => (true, tr!("{s} wurde geladen.", s: s)),
+                        Ok(s) => (true, tr!("{s} was loaded.", s: s)),
                         Err(e) => (false, e),
                     });
                 }
@@ -892,7 +894,7 @@ impl App {
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_else(|| "main".into());
         if let Some(path) = rfd::FileDialog::new()
-            .set_title(tr!("Das aktuelle Dokument als PDF exportieren"))
+            .set_title(tr!("Export the Current Document as PDF"))
             .set_directory(&project.root)
             .set_file_name(format!("{stem}.pdf"))
             .add_filter("PDF", &["pdf"])
@@ -917,13 +919,13 @@ impl App {
                 self.screen = Screen::Templates;
             }
             MenuAction::OpenFolder => {
-                if let Some(dir) = rfd::FileDialog::new().set_title(tr!("Ordner öffnen")).pick_folder() {
+                if let Some(dir) = rfd::FileDialog::new().set_title(tr!("Open Folder")).pick_folder() {
                     self.open_path(&dir, ctx);
                 }
             }
             MenuAction::OpenFile => {
                 if let Some(file) = rfd::FileDialog::new()
-                    .set_title(tr!("Datei öffnen"))
+                    .set_title(tr!("Open File"))
                     .add_filter("Typst", &["typ"])
                     .pick_file()
                 {
@@ -985,7 +987,7 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!full));
             }
             MenuAction::About => {
-                self.toast(tr!("Typisch {VERSION} ({RELEASE_DATE}) – Typst-Editor mit Live-Vorschau (Typst 0.15)", VERSION: VERSION, RELEASE_DATE: release_date()), true);
+                self.toast(tr!("Typisch {VERSION} ({RELEASE_DATE}) – Typst editor with live preview (Typst 0.15)", VERSION: VERSION, RELEASE_DATE: release_date()), true);
             }
             MenuAction::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             MenuAction::Undo | MenuAction::Redo | MenuAction::Cut | MenuAction::Copy | MenuAction::Paste | MenuAction::SelectAll => {
@@ -1024,7 +1026,7 @@ impl App {
                     if p.exists() {
                         self.open_path(&p, ctx);
                     } else {
-                        self.toast(tr!("Dieser Ordner existiert nicht mehr."), false);
+                        self.toast(tr!("This folder no longer exists."), false);
                     }
                 }
             }
@@ -1191,7 +1193,7 @@ impl App {
                 let dirty = if d.text != d.saved { "• " } else { "" };
                 format!("{dirty}{} – {project} – Typisch", d.rel)
             }
-            (Screen::Templates, _, _) => tr!("Template auswählen – Typisch").to_string(),
+            (Screen::Templates, _, _) => tr!("Choose Template – Typisch").to_string(),
             _ => "Typisch".to_string(),
         };
         if title != self.window_title {
@@ -1331,7 +1333,7 @@ impl App {
             if path.is_dir() || path.extension().map(|e| e == "typ").unwrap_or(false) {
                 self.open_path(&path, ctx);
             } else {
-                self.toast(tr!("Bitte einen Ordner oder eine .typ-Datei hierher ziehen."), false);
+                self.toast(tr!("Drop a folder or .typ file here."), false);
             }
         }
         self.poll_compiler(ctx);
@@ -1431,10 +1433,8 @@ fn show_toast(app: &mut App, ctx: &egui::Context) {
         });
 }
 
-/// The synced bibliography shown in the check pictures.
-const DEMO_BIB: &str = "% Automatisch aus Zotero synchronisiert von Typisch. Änderungen in dieser Datei werden überschrieben.
-% Quelle: Meine Bibliothek › Doktorarbeit
-
+/// The entries of the synced bibliography shown in the check pictures.
+const DEMO_BIB: &str = "
 @book{bringhurstElementsTypographicStyle2004,
 \ttitle = {The Elements of Typographic Style},
 \tedition = {3},

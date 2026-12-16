@@ -13,10 +13,10 @@ use crate::app::MenuAction;
 /// The longest any step may take (tests run in parallel, git is quick).
 const TIMEOUT: Duration = Duration::from_secs(60);
 /// The top bar buttons, by the first line of their tooltip.
-const PULL: &str = "Änderungen holen (Pull)";
-const PUSH: &str = "Änderungen hochladen (Push)";
+const PULL: &str = "Pull Changes";
+const PUSH: &str = "Push Changes";
 /// The reset button of the Git settings.
-const RESET: &str = "Auf Stand des Repositorys zurücksetzen …";
+const RESET: &str = "Reset to Repository State…";
 
 thread_local! {
     /// The label of the button the test presses in the next frame (frames run on the test's thread).
@@ -388,7 +388,7 @@ const PNG_THERE: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR dort";
 fn link_a_folder_and_push_it() {
     let mut h = Harness::new("link-push");
     let url = h.sb.bare();
-    let dir = h.sb.path("Projekt");
+    let dir = h.sb.path("Project");
     write(&dir.join("main.typ"), "= Hallo\n");
     h.open(&dir);
     assert_eq!(h.app.project.as_ref().map(|p| p.root.clone()), Some(dir.clone()));
@@ -404,12 +404,12 @@ fn link_a_folder_and_push_it() {
         assert_eq!(d.branch, "main");
         d.url = url.clone();
     }
-    assert!(h.press("Verbinden"), "{}", h.describe());
+    assert!(h.press("Connect"), "{}", h.describe());
     assert_eq!(h.app.git.busy, Some(Busy::Link));
     h.until("the project to be linked", |a| {
         a.git.linked() && a.git.busy.is_none() && a.git.dialog.is_none()
     });
-    assert!(h.toast().starts_with("Verbunden mit"), "{}", h.describe());
+    assert!(h.toast().starts_with("Connected to"), "{}", h.describe());
     assert!(dir.join(".git").is_dir());
     assert_eq!(h.sb.git(&dir, &["config", "branch.main.merge"]), "refs/heads/main");
     assert!(!h.status().remote_branch_exists);
@@ -423,10 +423,10 @@ fn link_a_folder_and_push_it() {
     let mut listed: Vec<String> = h.status().changes.iter().map(|c| c.path.clone()).collect();
     listed.sort();
     assert_eq!(listed, [".gitignore", "main.typ"]);
-    assert!(h.press("Pushen"), "{}", h.describe());
+    assert!(h.press("Push"), "{}", h.describe());
     assert_eq!(h.app.git.busy, Some(Busy::Push));
     h.until("the push", |a| a.git.busy.is_none() && a.git.dialog.is_none());
-    assert_eq!(h.toast(), "Gepusht: 1 Commit.", "{}", h.describe());
+    assert_eq!(h.toast(), "Pushed: 1 commit.", "{}", h.describe());
     assert_eq!(h.sb.remote_log(), ["Erika Mustermann|erika@example.com|Erster Stand"]);
     assert_eq!(h.sb.remote_head(), h.sb.head(&dir));
     assert!(h.app.git.push_message.is_empty());
@@ -441,13 +441,13 @@ fn link_a_folder_and_push_it() {
             .is_some_and(|s| s.last_push.is_some() && s.changes.is_empty() && s.remote_branch_exists)
     });
     let pushed = h.status().last_push.unwrap();
-    assert_eq!(git::relative_time(unix_now().saturating_sub(pushed)), "jetzt");
+    assert_eq!(git::relative_time(unix_now().saturating_sub(pushed)), "now");
     assert!(h.status().ahead == 0 && h.status().behind == 0);
     // Nothing left to push: the dialog says so and can't push.
     assert!(h.press(PUSH), "{}", h.describe());
     h.idle_for(Duration::from_millis(100));
-    assert!(!h.press("Pushen"), "{}", h.describe());
-    assert!(h.press("Abbrechen"));
+    assert!(!h.press("Push"), "{}", h.describe());
+    assert!(h.press("Cancel"));
     assert_eq!(h.dialog_name(), "none");
 }
 
@@ -461,7 +461,7 @@ fn link_to_a_repository_with_files() {
         ("bilder/logo.png", PNG),
         ("main.typ", b"= Aus dem Repository\n"),
     ]);
-    let dir = h.sb.path("Projekt");
+    let dir = h.sb.path("Project");
     write(&dir.join("main.typ"), "= Hier\n");
     h.open(&dir);
 
@@ -470,7 +470,7 @@ fn link_to_a_repository_with_files() {
     if let Some(Dialog::Link(d)) = &mut h.app.git.dialog {
         d.url = url.clone();
     }
-    assert!(h.press("Verbinden"), "{}", h.describe());
+    assert!(h.press("Connect"), "{}", h.describe());
     h.until("the refusal", |a| {
         a.git.busy.is_none() && matches!(&a.git.dialog, Some(Dialog::Link(d)) if d.error.is_some())
     });
@@ -490,7 +490,7 @@ fn link_to_a_repository_with_files() {
     if let Some(Dialog::Link(d)) = &mut h.app.git.dialog {
         d.url = url.clone();
     }
-    assert!(h.press("Verbinden"), "{}", h.describe());
+    assert!(h.press("Connect"), "{}", h.describe());
     h.until("the project to be linked", |a| {
         a.git.linked() && a.git.busy.is_none() && a.git.dialog.is_none()
     });
@@ -540,7 +540,7 @@ fn pull_into_the_open_document() {
     h.type_text("X");
     assert!(!h.doc().text.contains('X'), "{}", h.describe());
     h.until("the pull", |a| {
-        a.git.busy.is_none() && a.toast.as_ref().is_some_and(|t| t.0.contains("geholt"))
+        a.git.busy.is_none() && a.toast.as_ref().is_some_and(|t| t.0.contains("Pulled"))
     });
 
     let want = TEXT
@@ -550,7 +550,7 @@ fn pull_into_the_open_document() {
     assert_eq!(h.doc().saved, want);
     assert_eq!(read(&a.join("main.typ")), want);
     assert!(!h.app.git.editor_locked());
-    assert!(h.toast().starts_with("1 Commit geholt."), "{}", h.toast());
+    assert!(h.toast().starts_with("Pulled 1 commit."), "{}", h.toast());
     // HEAD is the remote's commit and the local edit is still uncommitted.
     assert_eq!(h.sb.head(&a), theirs);
     assert_eq!(h.sb.dirty(&a), [" M main.typ"]);
@@ -579,7 +579,7 @@ fn pull_keeps_both_versions_of_a_line() {
     h.type_text(" von Erika");
     assert!(h.press(PULL), "{}", h.describe());
     h.until("the pull", |a| {
-        a.git.busy.is_none() && a.toast.as_ref().is_some_and(|t| t.0.contains("geholt"))
+        a.git.busy.is_none() && a.toast.as_ref().is_some_and(|t| t.0.contains("Pulled"))
     });
     let text = h.doc().text.clone();
     assert!(
@@ -588,7 +588,7 @@ fn pull_keeps_both_versions_of_a_line() {
     );
     assert!(!text.contains("<<<<<<<") && !text.contains(">>>>>>>"), "{text}");
     assert_eq!(read(&a.join("main.typ")), text);
-    assert!(h.toast().contains("Zusammengeführt: main.typ – bitte prüfen."), "{}", h.toast());
+    assert!(h.toast().contains("Merged: main.typ – please check."), "{}", h.toast());
 }
 
 /// 2c. A pull that deletes the main document points the project at another .typ file.
@@ -606,7 +606,7 @@ fn pull_of_a_deleted_main_document_falls_back() {
     assert_eq!(h.app.project.as_ref().unwrap().main_rel, "main.typ");
     assert!(h.press(PULL), "{}", h.describe());
     h.until("the pull", |a| {
-        a.git.busy.is_none() && a.toast.as_ref().is_some_and(|t| t.0.contains("geholt"))
+        a.git.busy.is_none() && a.toast.as_ref().is_some_and(|t| t.0.contains("Pulled"))
     });
     assert!(!a.join("main.typ").exists(), "{}", h.describe());
     // The project still has a main document: the remaining .typ file takes over.
@@ -642,7 +642,7 @@ fn pull_asks_about_files_it_cannot_merge() {
     h.until("the pull dialog", |a| matches!(a.git.dialog, Some(Dialog::Pull(_))));
     assert!(h.app.git.editor_locked());
     let mine = h.sb.head(&a);
-    assert!(h.press("Abbrechen"));
+    assert!(h.press("Cancel"));
     assert!(h.app.git.dialog.is_none() && !h.app.git.editor_locked(), "{}", h.describe());
     h.idle_for(Duration::from_millis(100));
     assert_eq!(h.sb.head(&a), mine);
@@ -664,9 +664,9 @@ fn pull_asks_about_files_it_cannot_merge() {
     assert_eq!(d.choices, [Choice::Local, Choice::Local], "the safe answers are preselected");
     // Delete the chapter as in the repository, keep this computer's picture.
     d.choices = vec![Choice::Remote, Choice::Local];
-    assert!(h.press("Übernehmen"), "{}", h.describe());
+    assert!(h.press("Apply"), "{}", h.describe());
     h.until("the pull", |a| {
-        a.git.busy.is_none() && a.toast.as_ref().is_some_and(|t| t.0.contains("geholt"))
+        a.git.busy.is_none() && a.toast.as_ref().is_some_and(|t| t.0.contains("Pulled"))
     });
 
     assert!(!a.join("kapitel.typ").exists());
@@ -681,7 +681,7 @@ fn pull_asks_about_files_it_cannot_merge() {
     assert!(!a.join("kapitel.typ").exists());
     assert_eq!(
         h.toast(),
-        "1 Commit geholt. Aus dem Repository übernommen: kapitel.typ. Deine Version behalten: logo.png.",
+        "Pulled 1 commit. Taken from the repository: kapitel.typ. Kept your version: logo.png.",
     );
     assert!(h.app.git.dialog.is_none() && !h.app.git.editor_locked());
 }
@@ -718,7 +718,7 @@ fn push_when_behind_asks_to_pull_first() {
     h.until("the dialog to list the change", |a| {
         a.git.status.as_ref().is_some_and(|s| !s.changes.is_empty())
     });
-    assert!(h.press("Pushen"), "{}", h.describe());
+    assert!(h.press("Push"), "{}", h.describe());
     h.until("the refused push", |a| {
         a.git.busy.is_none() && matches!(&a.git.dialog, Some(Dialog::Push(d)) if d.needs_pull)
     });
@@ -726,14 +726,14 @@ fn push_when_behind_asks_to_pull_first() {
     assert_eq!(h.sb.head(&a), mine, "no commit was made");
     assert_eq!(h.sb.dirty(&a), [" M main.typ"]);
     assert_eq!(h.app.git.push_message, "Zeile 3");
-    assert!(!h.press("Pushen"), "pushing again is pointless before the pull");
+    assert!(!h.press("Push"), "pushing again is pointless before the pull");
     assert!(h.status().behind >= 1, "{}", h.describe());
 
     // "Pull now" closes the dialog and pulls; the message waits for the next push.
-    assert!(h.press("Jetzt holen (Pull)"), "{}", h.describe());
+    assert!(h.press("Pull now"), "{}", h.describe());
     assert_eq!(h.dialog_name(), "none");
     h.until("the pull", |a| {
-        a.git.busy.is_none() && a.toast.as_ref().is_some_and(|t| t.0.contains("geholt"))
+        a.git.busy.is_none() && a.toast.as_ref().is_some_and(|t| t.0.contains("Pulled"))
     });
     assert!(a.join("notizen.typ").exists());
     assert_eq!(h.app.git.push_message, "Zeile 3");
@@ -744,9 +744,9 @@ fn push_when_behind_asks_to_pull_first() {
     assert!(h.press(PUSH), "{}", h.describe());
     let d = h.push_dialog();
     assert_eq!((d.name.as_str(), d.email.as_str()), ME, "remembered");
-    assert!(h.press("Pushen"), "{}", h.describe());
+    assert!(h.press("Push"), "{}", h.describe());
     h.until("the push", |a| a.git.busy.is_none() && a.git.dialog.is_none());
-    assert_eq!(h.toast(), "Gepusht: 1 Commit.", "{}", h.describe());
+    assert_eq!(h.toast(), "Pushed: 1 commit.", "{}", h.describe());
     assert_eq!(h.sb.remote_log()[0], "Erika Mustermann|erika@example.com|Zeile 3");
     assert!(h.sb.dirty(&a).is_empty());
 }
@@ -768,7 +768,7 @@ fn clone_opens_the_project() {
         d.url = url.clone();
         d.parent = parent.clone();
     }
-    assert!(h.press("Klonen"), "{}", h.describe());
+    assert!(h.press("Clone"), "{}", h.describe());
     h.until("the refusal", |a| {
         a.git.busy.is_none() && matches!(&a.git.dialog, Some(Dialog::Clone(d)) if d.error.is_some())
     });
@@ -776,7 +776,7 @@ fn clone_opens_the_project() {
     assert_eq!(read(&parent.join("remote/notiz.txt")), "meins");
     std::fs::remove_dir_all(parent.join("remote")).unwrap();
 
-    assert!(h.press("Klonen"), "{}", h.describe());
+    assert!(h.press("Clone"), "{}", h.describe());
     assert_eq!(h.app.git.busy, Some(Busy::Clone));
     h.until("the clone to open", |a| a.project.is_some() && a.git.busy.is_none());
     let dest = parent.join("remote");
@@ -822,7 +822,7 @@ fn switching_projects_drops_the_old_reply() {
         h.describe()
     );
     assert_eq!(h.sb.head(&a), mine, "the forgotten pull was not carried out");
-    assert!(!h.toast().contains("geholt"));
+    assert!(!h.toast().contains("Pulled"));
 }
 
 /// 6b. Away and back again while the pull is still being prepared: the reply belongs to a job the
@@ -958,7 +958,7 @@ fn link_over_ssh_without_a_key() {
     );
     std::fs::set_permissions(&ssh, std::fs::Permissions::from_mode(0o755)).unwrap();
     std::fs::write(h.sb.path("gitconfig"), format!("[core]\n\tsshCommand = {}\n", ssh.display())).unwrap();
-    let dir = h.sb.path("Projekt");
+    let dir = h.sb.path("Project");
     write(&dir.join("main.typ"), "= Hallo\n");
     h.open(&dir);
 
@@ -967,7 +967,7 @@ fn link_over_ssh_without_a_key() {
     if let Some(Dialog::Link(d)) = &mut h.app.git.dialog {
         d.url = "git@git.example.com:erika/projekt.git".into();
     }
-    assert!(h.press("Verbinden"), "{}", h.describe());
+    assert!(h.press("Connect"), "{}", h.describe());
     h.until("the ssh refusal", |a| a.git.busy.is_none() && matches!(a.git.auth, Some(Auth::Ssh)));
     assert!(!dir.join(".git").exists(), "the failed link left a repository behind");
     assert!(h.press("OK"), "{}", h.describe());
@@ -975,7 +975,7 @@ fn link_over_ssh_without_a_key() {
     let Some(Dialog::Link(d)) = &h.app.git.dialog else {
         panic!("{}", h.describe())
     };
-    assert_eq!(d.error.as_deref(), Some("Der Server hat den SSH-Schlüssel abgelehnt."));
+    assert_eq!(d.error.as_deref(), Some("The server rejected the SSH key."));
 }
 
 /// 2c. The background look for new commits: every five minutes and on coming back to the window
@@ -1034,13 +1034,13 @@ fn unlink_hides_pull_and_push() {
 
     h.menu(MenuAction::GitSettings);
     assert!(h.app.settings_open);
-    assert!(h.press("Verbindung trennen …"), "{}", h.describe());
+    assert!(h.press("Disconnect…"), "{}", h.describe());
     assert!(h.app.git.confirm_unlink);
-    assert!(h.press("Trennen"), "{}", h.describe());
+    assert!(h.press("Disconnect"), "{}", h.describe());
     h.until("the unlink", |a| {
         a.git.busy.is_none() && a.git.status_known && a.git.status.as_ref().is_some_and(|s| !s.linked())
     });
-    assert_eq!(h.toast(), "Die Verbindung zum Repository ist getrennt.");
+    assert_eq!(h.toast(), "The repository is disconnected.");
     assert!(!h.app.git.confirm_unlink);
     assert!(a.join(".git").is_dir());
     assert!(!h.sb.output(&a, &["config", "--get", "branch.main.remote"]).status.success());
@@ -1077,7 +1077,7 @@ fn reset_brings_back_the_repository_state() {
     // A pull has nothing to bring and leaves all of that as it is.
     assert!(h.press(PULL), "{}", h.describe());
     h.until("the pull", |a| a.git.busy.is_none() && a.toast.is_some());
-    assert_eq!(h.toast(), "Bereits auf dem neuesten Stand.");
+    assert_eq!(h.toast(), "Already up to date.");
     assert_eq!(read(&a.join("main.typ")), typed);
     assert!(!a.join("kapitel.typ").exists());
 
@@ -1089,7 +1089,7 @@ fn reset_brings_back_the_repository_state() {
     h.until("the changes to be listed", |a| {
         a.git.status.as_ref().is_some_and(|s| s.changes.len() == 3)
     });
-    assert!(h.press("Abbrechen"), "{}", h.describe());
+    assert!(h.press("Cancel"), "{}", h.describe());
     assert_eq!(h.dialog_name(), "none");
     h.idle_for(Duration::from_millis(100));
     assert_eq!(read(&a.join("main.typ")), typed);
@@ -1097,11 +1097,11 @@ fn reset_brings_back_the_repository_state() {
     // From the menu, and confirmed.
     h.menu(MenuAction::GitReset);
     assert_eq!(h.dialog_name(), "reset");
-    assert!(h.press("Zurücksetzen"), "{}", h.describe());
+    assert!(h.press("Reset"), "{}", h.describe());
     assert_eq!(h.app.git.busy, Some(Busy::Reset));
     assert!(h.app.git.editor_locked(), "the editor is read-only while the reset runs");
     h.until("the reset", |a| {
-        a.git.busy.is_none() && a.toast.as_ref().is_some_and(|t| t.0.contains("zurückgesetzt"))
+        a.git.busy.is_none() && a.toast.as_ref().is_some_and(|t| t.0.contains("Reset to"))
     });
 
     assert_eq!(h.doc().text, TEXT, "{}", h.describe());

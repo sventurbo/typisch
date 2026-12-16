@@ -35,13 +35,11 @@ const AFTER_SAVE: Duration = Duration::from_secs(1);
 
 /// The reset button of the settings (the menu entry reads the same).
 fn reset_label() -> &'static str {
-    tr!("Auf Stand des Repositorys zurücksetzen …")
+    tr!("Reset to Repository State…")
 }
 
 fn link_text() -> &'static str {
-    tr!(
-        "Verbinde dieses Projekt mit einem Repository auf GitHub, GitLab oder einem anderen Git-Server. Das Repository muss bereits existieren."
-    )
+    tr!("Connect this project to a repository on GitHub, GitLab or another Git server. The repository must already exist.")
 }
 
 /// What git is doing for the user right now.
@@ -566,7 +564,7 @@ fn apply(app: &mut App, reply: Reply, ctx: &egui::Context) {
                 Err(GitError::AuthRequired { host, detail, .. }) => {
                     let host = if host.is_empty() { git.remote_host() } else { host };
                     Some(
-                        format!("{}\n{detail}", tr!("Anmeldung bei {host} erforderlich.", host: host))
+                        format!("{}\n{detail}", tr!("Sign-in to {host} required.", host: host))
                             .trim_end()
                             .to_string(),
                     )
@@ -582,7 +580,7 @@ fn apply(app: &mut App, reply: Reply, ctx: &egui::Context) {
                     // The remote answered, so an earlier fetch error is out of date.
                     app.git.fetch_error = None;
                     if plan.behind == 0 {
-                        app.toast(tr!("Bereits auf dem neuesten Stand."), true);
+                        app.toast(tr!("Already up to date."), true);
                     } else if plan.questions.is_empty() {
                         // An unsaved tab would not be part of the snapshot the pull works on.
                         if app.save_all() {
@@ -620,9 +618,9 @@ fn apply(app: &mut App, reply: Reply, ctx: &egui::Context) {
                     }
                     app.git.push_message.clear();
                     let text = match out.commits {
-                        0 => tr!("Nichts zu pushen.").to_string(),
-                        1 => tr!("Gepusht: 1 Commit.").to_string(),
-                        n => tr!("Gepusht: {n} Commits.", n: n),
+                        0 => tr!("Nothing to push.").to_string(),
+                        1 => tr!("Pushed: 1 commit.").to_string(),
+                        n => tr!("Pushed: {n} commits.", n: n),
                     };
                     app.toast(text, true);
                 }
@@ -666,9 +664,9 @@ fn apply(app: &mut App, reply: Reply, ctx: &egui::Context) {
                     git.fetch_after_status = true;
                     let text = match &git.last {
                         Some((Action::Link { url, branch }, ..)) => {
-                            tr!("Verbunden mit {url} ({branch}).", url: git::display_url(url), branch: branch)
+                            tr!("Connected to {url} ({branch}).", url: git::display_url(url), branch: branch)
                         }
-                        _ => tr!("Verbunden.").to_string(),
+                        _ => tr!("Connected.").to_string(),
                     };
                     app.toast(text, true);
                     // Linking to a repository with files brings them into the folder.
@@ -681,7 +679,7 @@ fn apply(app: &mut App, reply: Reply, ctx: &egui::Context) {
         Reply::Unlinked { project, result } if app.git.is_current(&project) => {
             app.git.done(Busy::Unlink);
             match result {
-                Ok(()) => app.toast(tr!("Die Verbindung zum Repository ist getrennt."), true),
+                Ok(()) => app.toast(tr!("The repository is disconnected."), true),
                 Err(e) => report(app, Busy::Unlink, e),
             }
         }
@@ -693,7 +691,7 @@ fn apply(app: &mut App, reply: Reply, ctx: &egui::Context) {
                     app.open_path(&path, ctx);
                 }
                 // The dialog was closed meanwhile: don't switch projects under the user's hands.
-                Ok(_) => app.toast(tr!("Geklont nach {dest}.", dest: tilde(&dest)), true),
+                Ok(_) => app.toast(tr!("Cloned to {dest}.", dest: tilde(&dest)), true),
                 Err(e) => report(app, Busy::Clone, e),
             }
         }
@@ -878,18 +876,18 @@ fn reload_after_pull(app: &mut App) {
 /// The toast after a pull: how much came in and which files to look at.
 fn pull_summary(out: &PullOutcome) -> String {
     let mut text = match out.commits {
-        0 => tr!("Bereits auf dem neuesten Stand.").to_string(),
-        1 => tr!("1 Commit geholt.").to_string(),
-        n => tr!("{n} Commits geholt.", n: n),
+        0 => tr!("Already up to date.").to_string(),
+        1 => tr!("Pulled 1 commit.").to_string(),
+        n => tr!("Pulled {n} commits.", n: n),
     };
     if !out.merged_text.is_empty() {
-        text += &tr!(" Zusammengeführt: {files} – bitte prüfen.", files: file_names(&out.merged_text));
+        text += &tr!(" Merged: {files} – please check.", files: file_names(&out.merged_text));
     }
     if !out.took_remote.is_empty() {
-        text += &tr!(" Aus dem Repository übernommen: {files}.", files: file_names(&out.took_remote));
+        text += &tr!(" Taken from the repository: {files}.", files: file_names(&out.took_remote));
     }
     if !out.kept_local.is_empty() {
-        text += &tr!(" Deine Version behalten: {files}.", files: file_names(&out.kept_local));
+        text += &tr!(" Kept your version: {files}.", files: file_names(&out.kept_local));
     }
     text
 }
@@ -897,10 +895,10 @@ fn pull_summary(out: &PullOutcome) -> String {
 /// The toast after a reset; it names the backup, the only way back to what was dropped.
 fn reset_summary(out: &ResetOutcome) -> String {
     match (&out.backup, out.changed) {
-        (_, false) => tr!("Der Ordner entspricht bereits dem Stand im Repository.").to_string(),
-        (None, true) => tr!("Auf den Stand des Repositorys zurückgesetzt.").to_string(),
+        (_, false) => tr!("The folder already matches the repository's state.").to_string(),
+        (None, true) => tr!("Reset to the repository's state.").to_string(),
         (Some(backup), true) => tr!(
-            "Auf den Stand des Repositorys zurückgesetzt. Der vorherige Stand ist gesichert unter {backup}.",
+            "Reset to the repository's state. The previous state is backed up under {backup}.",
             backup: backup
         ),
     }
@@ -915,17 +913,17 @@ fn file_names(paths: &[String]) -> String {
     names.join(", ")
 }
 
-/// "vor 36 Minuten" – the age in words, for tooltips and the settings.
+/// "36 minutes ago" – the age in words, for tooltips and the settings.
 fn ago_words(secs: u64) -> String {
     match secs {
-        s if s < 60 => tr!("gerade eben").into(),
-        s if s < 120 => tr!("vor 1 Minute").into(),
-        s if s < 3600 => tr!("vor {n} Minuten", n: s / 60),
-        s if s < 7200 => tr!("vor 1 Stunde").into(),
-        s if s < 86_400 => tr!("vor {n} Stunden", n: s / 3600),
-        s if s < 2 * 86_400 => tr!("vor 1 Tag").into(),
-        s if s < 14 * 86_400 => tr!("vor {n} Tagen", n: s / 86_400),
-        s => tr!("vor {n} Wochen", n: s / (7 * 86_400)),
+        s if s < 60 => tr!("just now").into(),
+        s if s < 120 => tr!("1 minute ago").into(),
+        s if s < 3600 => tr!("{n} minutes ago", n: s / 60),
+        s if s < 7200 => tr!("1 hour ago").into(),
+        s if s < 86_400 => tr!("{n} hours ago", n: s / 3600),
+        s if s < 2 * 86_400 => tr!("1 day ago").into(),
+        s if s < 14 * 86_400 => tr!("{n} days ago", n: s / 86_400),
+        s => tr!("{n} weeks ago", n: s / (7 * 86_400)),
     }
 }
 
@@ -973,7 +971,7 @@ fn ready_for_sync(app: &mut App) -> bool {
         return true;
     }
     if git.in_repo && !git.status_known && !git.git_missing {
-        app.toast(tr!("Einen Moment – der Git-Status wird noch gelesen."), false);
+        app.toast(tr!("One moment – the Git status is still being read."), false);
         return false;
     }
     open_link(app);
@@ -1068,16 +1066,16 @@ pub fn topbar_buttons(app: &mut App, ui: &mut Ui) {
     bar_separator(ui);
 
     let pill = push_pill(ui, &st);
-    let mut tip = String::from(tr!("Änderungen hochladen (Push)"));
+    let mut tip = String::from(tr!("Push Changes"));
     tip += "\n";
     tip += &match st.changes.len() {
-        0 => tr!("Keine lokalen Änderungen").to_string(),
-        1 => tr!("1 geänderte Datei").to_string(),
-        n => tr!("{n} geänderte Dateien", n: n),
+        0 => tr!("No local changes").to_string(),
+        1 => tr!("1 changed file").to_string(),
+        n => tr!("{n} changed files", n: n),
     };
     if let Some(at) = st.last_push {
         tip += "\n";
-        tip += &tr!("Zuletzt gepusht {ago}", ago: ago_words(unix_now().saturating_sub(at)));
+        tip += &tr!("Last pushed {ago}", ago: ago_words(unix_now().saturating_sub(at)));
     }
     let (rect, push) = bar_button(ui, push_width(pill.as_ref()), enabled, &tip);
     let icon = Rect::from_min_size(rect.min, vec2(TOOL, TOOL));
@@ -1091,13 +1089,13 @@ pub fn topbar_buttons(app: &mut App, ui: &mut Ui) {
         open_push(app);
     }
 
-    let mut tip = String::from(tr!("Änderungen holen (Pull)"));
+    let mut tip = String::from(tr!("Pull Changes"));
     tip += "\n";
     tip += &match (&app.git.fetch_error, st.behind) {
-        (Some(e), _) => tr!("Letzte Prüfung fehlgeschlagen: {e}", e: e),
-        (None, 0) => tr!("Auf dem neuesten Stand").to_string(),
-        (None, 1) => tr!("1 neuer Commit im Repository").to_string(),
-        (None, n) => tr!("{n} neue Commits im Repository", n: n),
+        (Some(e), _) => tr!("Last check failed: {e}", e: e),
+        (None, 0) => tr!("Up to date").to_string(),
+        (None, 1) => tr!("1 new commit in the repository").to_string(),
+        (None, n) => tr!("{n} new commits in the repository", n: n),
     };
     let (rect, pull) = bar_button(ui, TOOL, enabled, &tip);
     let pulling = matches!(busy, Some(Busy::Plan | Busy::Pull | Busy::Reset));
@@ -1231,7 +1229,7 @@ fn buttons(ui: &mut Ui, ok: &str, enabled: bool, running: bool) -> (bool, bool) 
     ui.allocate_ui_with_layout(vec2(ui.available_width(), CONTROL_H), Layout::right_to_left(Align::Center), |ui| {
         out.1 = clicked(&ui.add_enabled(enabled && !running, Button::primary(ok)), ok);
         // A running job cannot be cancelled: its result decides what the dialog shows next.
-        out.0 = clicked(&ui.add_enabled(!running, Button::new(tr!("Abbrechen"))), tr!("Abbrechen"));
+        out.0 = clicked(&ui.add_enabled(!running, Button::new(tr!("Cancel"))), tr!("Cancel"));
         if running {
             ui.add_space(4.0);
             ui.add(egui::Spinner::new().size(16.0).color(pal().dim));
@@ -1297,10 +1295,10 @@ fn text_area(ui: &mut Ui, text: &mut String, hint: &str, rows: usize, id_salt: &
 fn pull_dialog(app: &mut App, ctx: &egui::Context, d: &mut PullDialog) -> bool {
     let prefix = app.git.project_prefix();
     let ((cancel, ok), esc) = modal(ctx, "git-pull", 500.0, |ui| {
-        title(ui, tr!("Änderungen holen"));
+        title(ui, tr!("Pull changes"));
         body(
             ui,
-            tr!("Einige Dateien wurden hier und im Repository geändert. Was soll übernommen werden?"),
+            tr!("Some files were changed both here and in the repository. Which version should be used?"),
         );
         ui.add_space(6.0);
         egui::ScrollArea::vertical()
@@ -1315,7 +1313,7 @@ fn pull_dialog(app: &mut App, ctx: &egui::Context, d: &mut PullDialog) -> bool {
                     question_row(ui, i, q, &prefix, choice);
                 }
             });
-        buttons(ui, tr!("Übernehmen"), true, false)
+        buttons(ui, tr!("Apply"), true, false)
     });
     if ok && app.save_all() {
         let answers = d
@@ -1336,16 +1334,13 @@ fn pull_dialog(app: &mut App, ctx: &egui::Context, d: &mut PullDialog) -> bool {
 fn question_row(ui: &mut Ui, i: usize, q: &Question, prefix: &str, choice: &mut Choice) {
     let (what, labels) = match q {
         Question::BinaryChanged(_) => (
-            tr!("Diese Datei wurde hier und im Repository geändert."),
-            [tr!("Meine Version"), tr!("Aus dem Repository")],
+            tr!("This file was changed both here and in the repository."),
+            [tr!("My version"), tr!("From the repository")],
         ),
-        Question::DeletedInRepo(_) => (
-            tr!("Im Repository gelöscht, hier aber bearbeitet."),
-            [tr!("Behalten"), tr!("Löschen")],
-        ),
+        Question::DeletedInRepo(_) => (tr!("Deleted in the repository, but edited here."), [tr!("Keep"), tr!("Delete")]),
         Question::AddedBoth(_) => (
-            tr!("Hier und im Repository neu angelegt."),
-            [tr!("Meine Version"), tr!("Aus dem Repository")],
+            tr!("Newly created both here and in the repository."),
+            [tr!("My version"), tr!("From the repository")],
         ),
     };
     let path = q.path().strip_prefix(prefix).unwrap_or(q.path());
@@ -1396,11 +1391,11 @@ fn change_mark(change: Change) -> (&'static str, Color32, &'static str) {
         Color32::from_rgb(0x2f, 0x8a, 0x3a)
     };
     match change {
-        Change::Modified => ("M", pal().warning, tr!("Geändert")),
-        Change::Added => ("A", green, tr!("Neu")),
-        Change::Deleted => ("D", pal().error, tr!("Gelöscht")),
-        Change::Renamed => ("R", pal().accent, tr!("Umbenannt")),
-        Change::Conflicted => ("U", pal().error, tr!("Nicht zusammengeführt")),
+        Change::Modified => ("M", pal().warning, tr!("Modified")),
+        Change::Added => ("A", green, tr!("New")),
+        Change::Deleted => ("D", pal().error, tr!("Deleted")),
+        Change::Renamed => ("R", pal().accent, tr!("Renamed")),
+        Change::Conflicted => ("U", pal().error, tr!("Unmerged")),
     }
 }
 
@@ -1456,27 +1451,27 @@ fn push_dialog(app: &mut App, ctx: &egui::Context, d: &mut PushDialog) -> bool {
     let mut pull_now = false;
     let something = !st.changes.is_empty() || st.ahead > 0;
     let ((cancel, ok), esc) = modal(ctx, "git-push", 480.0, |ui| {
-        title(ui, tr!("Änderungen hochladen"));
+        title(ui, tr!("Push changes"));
         if !st.changes.is_empty() {
             changes_list(ui, &st.changes);
         } else if st.ahead == 1 {
-            body(ui, tr!("1 lokaler Commit wird hochgeladen."));
+            body(ui, tr!("1 local commit will be pushed."));
         } else if st.ahead > 1 {
-            body(ui, &tr!("{n} lokale Commits werden hochgeladen.", n: st.ahead));
+            body(ui, &tr!("{n} local commits will be pushed.", n: st.ahead));
         } else {
-            body(ui, tr!("Keine Änderungen zum Hochladen."));
+            body(ui, tr!("No changes to push."));
         }
-        caption(ui, tr!("Commit-Nachricht"));
-        text_area(ui, &mut message, tr!("Was hat sich geändert?"), 3, "git-message");
+        caption(ui, tr!("Commit message"));
+        text_area(ui, &mut message, tr!("What has changed?"), 3, "git-message");
         let w = ui.available_width();
         let half = (w - 12.0) / 2.0;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 12.0;
             column(ui, "Name", half, |ui| {
-                let r = field(ui, &mut d.name, tr!("Vorname Nachname"), half, None, "git-push-name");
+                let r = field(ui, &mut d.name, tr!("First Last"), half, None, "git-push-name");
                 focus_once(&r, &mut d.focus);
             });
-            column(ui, tr!("E-Mail-Adresse"), half, |ui| {
+            column(ui, tr!("Email address"), half, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     let field_w = if emails.is_empty() { half } else { half - 48.0 };
@@ -1496,7 +1491,7 @@ fn push_dialog(app: &mut App, ctx: &egui::Context, d: &mut PushDialog) -> bool {
         if d.needs_pull {
             ui.add_space(4.0);
             small(ui, &GitError::NeedsPull { behind: 0 }.to_string(), pal().error);
-            if clicked(&ui.add(Button::new(tr!("Jetzt holen (Pull)"))), tr!("Jetzt holen (Pull)")) {
+            if clicked(&ui.add(Button::new(tr!("Pull now"))), tr!("Pull now")) {
                 pull_now = true;
             }
         }
@@ -1505,7 +1500,7 @@ fn push_dialog(app: &mut App, ctx: &egui::Context, d: &mut PushDialog) -> bool {
             small(ui, e, pal().error);
         }
         let complete = !d.name.trim().is_empty() && !d.email.trim().is_empty();
-        buttons(ui, tr!("Pushen"), something && complete && !d.needs_pull, running)
+        buttons(ui, tr!("Push"), something && complete && !d.needs_pull, running)
     });
     app.git.push_message = message;
     if pull_now {
@@ -1524,7 +1519,7 @@ fn push_dialog(app: &mut App, ctx: &egui::Context, d: &mut PushDialog) -> bool {
         };
         let message = app.git.push_message.trim().to_string();
         let message = if message.is_empty() {
-            tr!("Änderungen aus Typisch").to_string()
+            tr!("Changes from Typisch").to_string()
         } else {
             message
         };
@@ -1541,7 +1536,7 @@ fn push_dialog(app: &mut App, ctx: &egui::Context, d: &mut PushDialog) -> bool {
 fn reset_dialog(app: &mut App, ctx: &egui::Context) -> bool {
     let st = app.git.status.clone().unwrap_or_default();
     let ((cancel, ok), esc) = modal(ctx, "git-reset", 480.0, |ui| {
-        title(ui, tr!("Auf Stand des Repositorys zurücksetzen?"));
+        title(ui, tr!("Reset to the repository's state?"));
         let from = format!(
             "{} ({})",
             git::display_url(st.remote_url.as_deref().unwrap_or_default()),
@@ -1550,38 +1545,36 @@ fn reset_dialog(app: &mut App, ctx: &egui::Context) -> bool {
         body(
             ui,
             &tr!(
-                "Der Projektordner wird wieder genau so hergestellt, wie er im Repository {from} liegt.",
+                "The project folder is restored exactly as it is in the repository {from}.",
                 from: from
             ),
         );
         ui.add_space(4.0);
         let commits = match st.ahead {
             0 => None,
-            1 => Some(tr!("1 lokaler Commit, der noch nicht hochgeladen ist").to_string()),
-            n => Some(tr!("{n} lokale Commits, die noch nicht hochgeladen sind", n: n)),
+            1 => Some(tr!("1 local commit that has not been pushed yet").to_string()),
+            n => Some(tr!("{n} local commits that have not been pushed yet", n: n)),
         };
         if !st.changes.is_empty() {
-            body(ui, tr!("Diese lokalen Änderungen gehen dabei verloren:"));
+            body(ui, tr!("These local changes will be lost:"));
             changes_list(ui, &st.changes);
             if let Some(commits) = commits {
-                body(ui, &tr!("Außerdem: {commits}.", commits: commits));
+                body(ui, &tr!("Also: {commits}.", commits: commits));
             }
         } else if let Some(commits) = commits {
-            body(ui, &tr!("Dabei geht verloren: {commits}.", commits: commits));
+            body(ui, &tr!("This will be lost: {commits}.", commits: commits));
         } else {
             body(
                 ui,
-                tr!("Typisch kennt keine lokalen Änderungen. Sollte es doch welche geben, gehen sie verloren."),
+                tr!("Typisch knows of no local changes. Should there be any after all, they will be lost."),
             );
         }
         small(
             ui,
-            tr!(
-                "Dateien, die Git ignoriert, bleiben erhalten. Der bisherige Stand wird im Repository-Ordner unter refs/typisch/backup gesichert."
-            ),
+            tr!("Files that Git ignores are kept. The previous state is backed up in the repository folder under refs/typisch/backup."),
             pal().dim,
         );
-        buttons(ui, tr!("Zurücksetzen"), true, false)
+        buttons(ui, tr!("Reset"), true, false)
     });
     // A tab typed in since the dialog opened belongs into the backup, and must not write the old
     // text over the reset file later.
@@ -1606,11 +1599,11 @@ fn remember_identity(settings: &mut Settings, name: &str, email: &str) {
 fn link_dialog(app: &mut App, ctx: &egui::Context, d: &mut LinkDialog) -> bool {
     let running = app.git.busy == Some(Busy::Link);
     let ((cancel, ok), esc) = modal(ctx, "git-link", 460.0, |ui| {
-        title(ui, tr!("Mit Git-Repository verbinden"));
+        title(ui, tr!("Connect to a Git repository"));
         body(ui, link_text());
-        caption(ui, tr!("Repository-Adresse"));
+        caption(ui, tr!("Repository address"));
         let w = ui.available_width();
-        let url = field(ui, &mut d.url, "https://github.com/name/projekt.git", w, None, "git-link-url");
+        let url = field(ui, &mut d.url, "https://github.com/name/project.git", w, None, "git-link-url");
         focus_once(&url, &mut d.focus);
         caption(ui, "Branch");
         let branch = field(ui, &mut d.branch, "main", 200.0, None, "git-link-branch");
@@ -1618,7 +1611,7 @@ fn link_dialog(app: &mut App, ctx: &egui::Context, d: &mut LinkDialog) -> bool {
         small(
             ui,
             tr!(
-                "Liegen im Branch schon Dateien mit anderem Inhalt, wähle einen neuen Branch – oder klone das Repository als neues Projekt."
+                "If the branch already holds files with different content, choose a new branch – or clone the repository as a new project."
             ),
             pal().dim,
         );
@@ -1627,7 +1620,7 @@ fn link_dialog(app: &mut App, ctx: &egui::Context, d: &mut LinkDialog) -> bool {
         }
         let can = !d.url.trim().is_empty() && !d.branch.trim().is_empty();
         let enter = (submitted(ui, &url) || submitted(ui, &branch)) && can && !running;
-        let (cancel, ok) = buttons(ui, tr!("Verbinden"), can, running);
+        let (cancel, ok) = buttons(ui, tr!("Connect"), can, running);
         (cancel, ok || enter)
     });
     if ok {
@@ -1655,30 +1648,30 @@ fn clone_dialog(app: &mut App, ctx: &egui::Context, d: &mut CloneDialog) -> bool
     }
     let mut pick = false;
     let ((cancel, ok), esc) = modal(ctx, "git-clone", 440.0, |ui| {
-        title(ui, tr!("Repository klonen"));
-        caption(ui, tr!("Repository-Adresse"));
+        title(ui, tr!("Clone repository"));
+        caption(ui, tr!("Repository address"));
         let w = ui.available_width();
-        let url = field(ui, &mut d.url, "https://github.com/name/projekt.git", w, None, "git-clone-url");
+        let url = field(ui, &mut d.url, "https://github.com/name/project.git", w, None, "git-clone-url");
         focus_once(&url, &mut d.focus);
         let half = (w - 12.0) / 2.0;
         let mut enter = submitted(ui, &url);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 12.0;
             column(ui, "Branch (optional)", half, |ui| {
-                let r = field(ui, &mut d.branch, tr!("Standard-Branch"), half, None, "git-clone-branch");
+                let r = field(ui, &mut d.branch, tr!("Default branch"), half, None, "git-clone-branch");
                 enter |= submitted(ui, &r);
             });
-            column(ui, tr!("Ordnername"), half, |ui| {
-                let r = field(ui, &mut d.name, tr!("Projekt"), half, None, "git-clone-name");
+            column(ui, tr!("Folder name"), half, |ui| {
+                let r = field(ui, &mut d.name, tr!("Project"), half, None, "git-clone-name");
                 if r.changed() {
                     d.auto = d.name.trim().is_empty();
                 }
                 enter |= submitted(ui, &r);
             });
         });
-        caption(ui, tr!("Speicherort"));
+        caption(ui, tr!("Location"));
         ui.allocate_ui_with_layout(vec2(w, CONTROL_H), Layout::right_to_left(Align::Center), |ui| {
-            pick = ui.add_enabled(!running, Button::new(tr!("Ändern …"))).clicked();
+            pick = ui.add_enabled(!running, Button::new(tr!("Change…"))).clicked();
             let shown = tilde(&d.parent.join(d.name.trim()));
             let g = one_line(ui, &shown, FontId::proportional(13.5), pal().text_soft, ui.available_width() - 8.0);
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
@@ -1691,12 +1684,12 @@ fn clone_dialog(app: &mut App, ctx: &egui::Context, d: &mut CloneDialog) -> bool
         }
         let name = d.name.trim();
         let can = !other && !d.url.trim().is_empty() && !name.is_empty() && !name.contains(['/', '\\']) && name != "." && name != "..";
-        let (cancel, ok) = buttons(ui, tr!("Klonen"), can, running);
+        let (cancel, ok) = buttons(ui, tr!("Clone"), can, running);
         (cancel, ok || (enter && can && !running))
     });
     if pick
         && let Some(dir) = rfd::FileDialog::new()
-            .set_title(tr!("Speicherort für das Repository wählen"))
+            .set_title(tr!("Choose a Location for the Repository"))
             .set_directory(&d.parent)
             .pick_folder()
     {
@@ -1725,12 +1718,10 @@ fn auth_dialog(app: &mut App, ctx: &egui::Context, a: &mut Auth) -> bool {
     match a {
         Auth::Ssh => {
             let (ok, esc) = modal(ctx, "git-ssh", 400.0, |ui| {
-                title(ui, tr!("SSH-Schlüssel nicht akzeptiert"));
+                title(ui, tr!("SSH key not accepted"));
                 body(
                     ui,
-                    tr!(
-                        "Der Server hat deinen SSH-Schlüssel abgelehnt oder es ist keiner geladen. Füge ihn mit „ssh-add“ hinzu oder verwende eine HTTPS-Adresse."
-                    ),
+                    tr!("The server rejected your SSH key, or none is loaded. Add it with “ssh-add” or use an HTTPS address."),
                 );
                 ui.add_space(10.0);
                 ui.allocate_ui_with_layout(vec2(ui.available_width(), CONTROL_H), Layout::right_to_left(Align::Center), |ui| {
@@ -1740,7 +1731,7 @@ fn auth_dialog(app: &mut App, ctx: &egui::Context, a: &mut Auth) -> bool {
             });
             if ok || esc {
                 if let Some(job) = app.git.last.as_ref().map(|(action, ..)| action.busy()) {
-                    let _ = app.git.dialog_error(job, tr!("Der Server hat den SSH-Schlüssel abgelehnt."));
+                    let _ = app.git.dialog_error(job, tr!("The server rejected the SSH key."));
                 }
                 return false;
             }
@@ -1754,34 +1745,34 @@ fn auth_dialog(app: &mut App, ctx: &egui::Context, a: &mut Auth) -> bool {
             focus,
         } => {
             let ((cancel, ok), esc) = modal(ctx, "git-login", 420.0, |ui| {
-                title(ui, &tr!("Anmeldung bei {host}", host: host));
+                title(ui, &tr!("Sign in to {host}", host: host));
                 body(
                     ui,
                     tr!(
-                        "Typisch braucht Zugangsdaten für dieses Repository. Git speichert sie nach erfolgreicher Anmeldung im Schlüsselbund (falls eingerichtet)."
+                        "Typisch needs credentials for this repository. After a successful sign-in, Git stores them in the keychain (if set up)."
                     ),
                 );
                 let w = ui.available_width();
-                caption(ui, tr!("Benutzername"));
+                caption(ui, tr!("Username"));
                 let user = field(ui, username, "", w, None, "git-login-user");
                 focus_once(&user, focus);
-                caption(ui, tr!("Token oder Passwort"));
+                caption(ui, tr!("Token or password"));
                 let pass = secret_field(ui, password, "", w, "git-login-password");
                 if let Some(url) = git::token_url(host) {
                     ui.add_space(2.0);
-                    ui.hyperlink_to(RichText::new(tr!("Zugangstoken erstellen …")).size(12.5), url);
+                    ui.hyperlink_to(RichText::new(tr!("Create access token…")).size(12.5), url);
                 }
                 small(
                     ui,
-                    tr!("Bei GitHub und GitLab ein Zugangstoken statt des Passworts verwenden."),
+                    tr!("For GitHub and GitLab, use an access token instead of the password."),
                     pal().dim,
                 );
                 if *failed {
-                    small(ui, tr!("Anmeldung fehlgeschlagen."), pal().error);
+                    small(ui, tr!("Sign-in failed."), pal().error);
                 }
                 let can = !username.trim().is_empty() && !password.is_empty();
                 let enter = (submitted(ui, &user) || submitted(ui, &pass)) && can;
-                let (cancel, ok) = buttons(ui, tr!("Anmelden"), can, false);
+                let (cancel, ok) = buttons(ui, tr!("Sign in"), can, false);
                 (cancel, ok || enter)
             });
             let git = &mut app.git;
@@ -1818,46 +1809,46 @@ fn auth_dialog(app: &mut App, ctx: &egui::Context, a: &mut Auth) -> bool {
 
 /// The "Git" page of the settings window.
 pub fn settings_tab(app: &mut App, ui: &mut Ui) {
-    section(ui, tr!("Dieses Projekt"));
+    section(ui, tr!("This project"));
     group(ui, |ui| project_group(app, ui));
 
     let id = app.git.status.as_ref().map(|s| s.config_identity.clone()).unwrap_or_default();
     let hint = |own: String, fallback: &str| if own.is_empty() { fallback.to_string() } else { own };
-    let (name_hint, email_hint) = (hint(id.name, tr!("Vorname Nachname")), hint(id.email, "name@example.com"));
+    let (name_hint, email_hint) = (hint(id.name, tr!("First Last")), hint(id.email, "name@example.com"));
     section(ui, "Commits");
     group(ui, |ui| {
         setting_row(ui, "Name", |ui| {
             field(ui, &mut app.settings.git_name, &name_hint, 260.0, None, "git-settings-name");
         });
         sep(ui);
-        setting_row(ui, tr!("E-Mail-Adresse"), |ui| {
+        setting_row(ui, tr!("Email address"), |ui| {
             field(ui, &mut app.settings.git_email, &email_hint, 260.0, None, "git-settings-email");
         });
         sep(ui);
         note(
             ui,
-            tr!("Wird für deine Commits verwendet. Leer lassen, um die Angaben aus der Git-Konfiguration zu nutzen."),
+            tr!("Used for your commits. Leave empty to use the details from the Git configuration."),
         );
     });
 
-    section(ui, tr!("Abgleich"));
+    section(ui, tr!("Sync"));
     group(ui, |ui| {
-        setting_row(ui, tr!("Automatisch nach Änderungen suchen"), |ui| {
+        setting_row(ui, tr!("Check for changes automatically"), |ui| {
             toggle(ui, &mut app.settings.git_auto_fetch);
         });
         sep(ui);
         note(
             ui,
-            tr!("Prüft alle 5 Minuten, ob es im Repository neue Änderungen gibt, und zeigt ihre Anzahl am Pull-Knopf."),
+            tr!("Checks every 5 minutes whether the repository has new changes and shows their number on the Pull button."),
         );
     });
 
-    section(ui, tr!("Anmeldung"));
+    section(ui, tr!("Sign-in"));
     group(ui, |ui| {
         note(
             ui,
             tr!(
-                "Typisch verwendet die Anmeldedaten deines Git (Schlüsselbund oder SSH-Schlüssel). Für HTTPS-Adressen fragt Typisch bei Bedarf nach einem Zugangstoken."
+                "Typisch uses your Git's credentials (keychain or SSH key). For HTTPS addresses, Typisch asks for an access token when needed."
             ),
         );
         let mut hosts: Vec<String> = app.git.creds.keys().cloned().collect();
@@ -1866,7 +1857,7 @@ pub fn settings_tab(app: &mut App, ui: &mut Ui) {
         for host in &hosts {
             sep(ui);
             setting_row(ui, host, |ui| {
-                if ui.add(ToolButton::new(Icon::Trash, tr!("Zugangsdaten vergessen"))).clicked() {
+                if ui.add(ToolButton::new(Icon::Trash, tr!("Forget credentials"))).clicked() {
                     forget = Some(host.clone());
                 }
             });
@@ -1887,16 +1878,16 @@ fn warning(ui: &mut Ui, text: &str) {
 
 fn project_group(app: &mut App, ui: &mut Ui) {
     if app.project.is_none() {
-        note(ui, tr!("Öffne ein Projekt, um es mit einem Git-Repository zu verbinden."));
+        note(ui, tr!("Open a project to connect it to a Git repository."));
         return;
     }
     if app.git.git_missing {
         note(
             ui,
             if cfg!(target_os = "macos") {
-                tr!("Git ist nicht installiert. Installiere die Xcode Command Line Tools mit „xcode-select --install“ im Terminal.")
+                tr!("Git is not installed. Install the Xcode Command Line Tools with “xcode-select --install” in the terminal.")
             } else {
-                tr!("Installiere Git, um diese Funktion zu nutzen.")
+                tr!("Install Git to use this feature.")
             },
         );
         return;
@@ -1918,8 +1909,8 @@ fn project_group(app: &mut App, ui: &mut Ui) {
             warning(ui, e);
         }
         if clicked(
-            &ui.add_enabled(!busy, Button::new(tr!("Mit Repository verbinden …"))),
-            tr!("Mit Repository verbinden …"),
+            &ui.add_enabled(!busy, Button::new(tr!("Connect to repository…"))),
+            tr!("Connect to repository…"),
         ) {
             app.settings_open = false;
             open_link(app);
@@ -1944,27 +1935,30 @@ fn project_group(app: &mut App, ui: &mut Ui) {
     setting_row(ui, "Branch", |ui| {
         let branch = st.remote_branch.clone().unwrap_or_default();
         let text = if st.unborn {
-            tr!("{branch} (noch ohne Commits)", branch: branch)
+            tr!("{branch} (no commits yet)", branch: branch)
         } else {
             branch
         };
         ui.label(RichText::new(text).size(14.0).color(pal().text_soft));
     });
     sep(ui);
-    setting_row(ui, tr!("Letzter Push"), |ui| {
+    setting_row(ui, tr!("Last push"), |ui| {
         let text = st
             .last_push
             .map(|t| ago_words(now.saturating_sub(t)))
-            .unwrap_or_else(|| tr!("noch nie").into());
+            .unwrap_or_else(|| tr!("never").into());
         ui.label(RichText::new(text).size(14.0).color(pal().text_soft));
     });
     sep(ui);
-    setting_row(ui, tr!("Lokale Änderungen"), |ui| {
+    setting_row(ui, tr!("Local changes"), |ui| {
         ui.label(RichText::new(st.changes.len().to_string()).size(14.0).color(pal().text_soft));
     });
     if !st.remote_branch_exists {
         sep(ui);
-        note(ui, tr!("Den Branch gibt es im Repository noch nicht – der erste Push legt ihn an."));
+        note(
+            ui,
+            tr!("The branch does not exist in the repository yet – the first push creates it."),
+        );
     }
     if let Some(op) = &st.in_progress {
         warning(ui, &GitError::InProgress(op.clone()).to_string());
@@ -1976,10 +1970,7 @@ fn project_group(app: &mut App, ui: &mut Ui) {
     ui.add_space(6.0);
     let mut reset = false;
     ui.horizontal(|ui| {
-        if clicked(
-            &ui.add_enabled(!busy, Button::new(tr!("Verbindung trennen …"))),
-            tr!("Verbindung trennen …"),
-        ) {
+        if clicked(&ui.add_enabled(!busy, Button::new(tr!("Disconnect…"))), tr!("Disconnect…")) {
             app.git.confirm_unlink = true;
         }
         reset = clicked(
@@ -2001,12 +1992,12 @@ fn unlink_confirm(app: &mut App, ctx: &egui::Context) {
         return;
     }
     let ((cancel, ok), esc) = modal(ctx, "git-unlink", 380.0, |ui| {
-        title(ui, tr!("Verbindung trennen?"));
+        title(ui, tr!("Disconnect?"));
         body(
             ui,
-            tr!("Pull und Push sind danach nicht mehr verfügbar. Der Ordner und seine Versionsgeschichte bleiben erhalten."),
+            tr!("Pull and Push will no longer be available. The folder and its history are kept."),
         );
-        buttons(ui, tr!("Trennen"), true, false)
+        buttons(ui, tr!("Disconnect"), true, false)
     });
     if ok && let Some(project) = app.git.project.clone() {
         app.git.busy = Some(Busy::Unlink);
@@ -2049,7 +2040,7 @@ pub fn demo(app: &mut App, view: &str) -> bool {
         name: "Erika Mustermann".into(),
         email: "erika@example.com".into(),
     };
-    let url = "https://github.com/erika/rechnung.git".to_string();
+    let url = "https://github.com/erika/invoice.git".to_string();
     let linked = RepoStatus {
         repo_root: root.clone(),
         branch: Some("main".into()),
@@ -2064,7 +2055,7 @@ pub fn demo(app: &mut App, view: &str) -> bool {
                 change: Change::Modified,
             },
             ChangedFile {
-                path: "beispiel-unterschrift.svg".into(),
+                path: "signature.svg".into(),
                 change: Change::Added,
             },
         ],
@@ -2087,15 +2078,15 @@ pub fn demo(app: &mut App, view: &str) -> bool {
                 upstream: String::new(),
                 questions: vec![
                     Question::BinaryChanged("logo.png".into()),
-                    Question::DeletedInRepo("kapitel/einleitung.typ".into()),
-                    Question::AddedBoth("notizen.typ".into()),
+                    Question::DeletedInRepo("chapters/introduction.typ".into()),
+                    Question::AddedBoth("notes.typ".into()),
                 ],
                 merged_text: vec!["main.typ".into()],
             })));
         }
         "git-push" | "git-push-rejected" => {
             app.settings.git_emails = vec!["erika@example.com".into(), "e.mustermann@firma.de".into()];
-            app.git.push_message = "Rechnungsnummer und Adresse aktualisiert".into();
+            app.git.push_message = "Update invoice number and address".into();
             let mut d = push_dialog_for(&app.settings, app.git.status.as_ref());
             d.needs_pull = view == "git-push-rejected";
             app.git.dialog = Some(Dialog::Push(d));
@@ -2265,14 +2256,14 @@ mod tests {
 
     #[test]
     fn ages_in_words() {
-        assert_eq!(ago_words(10), "gerade eben");
-        assert_eq!(ago_words(60), "vor 1 Minute");
-        assert_eq!(ago_words(36 * 60), "vor 36 Minuten");
-        assert_eq!(ago_words(3600), "vor 1 Stunde");
-        assert_eq!(ago_words(5 * 3600), "vor 5 Stunden");
-        assert_eq!(ago_words(86_400), "vor 1 Tag");
-        assert_eq!(ago_words(13 * 86_400), "vor 13 Tagen");
-        assert_eq!(ago_words(14 * 86_400), "vor 2 Wochen");
+        assert_eq!(ago_words(10), "just now");
+        assert_eq!(ago_words(60), "1 minute ago");
+        assert_eq!(ago_words(36 * 60), "36 minutes ago");
+        assert_eq!(ago_words(3600), "1 hour ago");
+        assert_eq!(ago_words(5 * 3600), "5 hours ago");
+        assert_eq!(ago_words(86_400), "1 day ago");
+        assert_eq!(ago_words(13 * 86_400), "13 days ago");
+        assert_eq!(ago_words(14 * 86_400), "2 weeks ago");
     }
 
     #[test]
@@ -2285,13 +2276,13 @@ mod tests {
         };
         assert_eq!(
             pull_summary(&out),
-            "3 Commits geholt. Zusammengeführt: a.typ, b.typ, c.typ, … – bitte prüfen. Aus dem Repository übernommen: logo.png."
+            "Pulled 3 commits. Merged: a.typ, b.typ, c.typ, … – please check. Taken from the repository: logo.png."
         );
         let one = PullOutcome {
             commits: 1,
             ..Default::default()
         };
-        assert_eq!(pull_summary(&one), "1 Commit geholt.");
+        assert_eq!(pull_summary(&one), "Pulled 1 commit.");
     }
 
     #[test]
