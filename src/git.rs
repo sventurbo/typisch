@@ -234,40 +234,40 @@ impl std::fmt::Display for GitError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             GitError::NotInstalled if cfg!(target_os = "macos") => {
-                f.write_str(tr!("Git ist nicht verfügbar. Installiere die Xcode Command Line Tools (xcode-select --install)."))
+                f.write_str(tr!("Git is not available. Install the Xcode Command Line Tools (xcode-select --install)."))
             }
-            GitError::NotInstalled => f.write_str(tr!("Git ist nicht installiert.")),
-            GitError::NotARepo => f.write_str(tr!("Dieser Ordner ist kein Git-Repository.")),
-            GitError::NotLinked => f.write_str(tr!("Das Projekt ist mit keinem Repository verbunden.")),
-            GitError::Detached => f.write_str(tr!("Es ist kein Branch ausgecheckt (losgelöster HEAD).")),
+            GitError::NotInstalled => f.write_str(tr!("Git is not installed.")),
+            GitError::NotARepo => f.write_str(tr!("This folder is not a Git repository.")),
+            GitError::NotLinked => f.write_str(tr!("The project is not connected to a repository.")),
+            GitError::Detached => f.write_str(tr!("No branch is checked out (detached HEAD).")),
             GitError::InProgress(op) => {
-                f.write_str(&tr!("Im Repository ist ein {op} nicht abgeschlossen. Schließe ihn zuerst im Terminal ab.", op: op))
+                f.write_str(&tr!("The repository has an unfinished {op}. Finish it in the terminal first.", op: op))
             }
-            GitError::AuthRequired { host, .. } if host.is_empty() => f.write_str(tr!("Anmeldung erforderlich.")),
-            GitError::AuthRequired { host, .. } => f.write_str(&tr!("Anmeldung bei {host} erforderlich.", host: host)),
-            GitError::RepoNotFound(url) => f.write_str(&tr!("Repository nicht gefunden: {url}", url: redact_url(url))),
+            GitError::AuthRequired { host, .. } if host.is_empty() => f.write_str(tr!("Sign-in required.")),
+            GitError::AuthRequired { host, .. } => f.write_str(&tr!("Sign-in to {host} required.", host: host)),
+            GitError::RepoNotFound(url) => f.write_str(&tr!("Repository not found: {url}", url: redact_url(url))),
             GitError::NeedsPull { .. } => {
-                f.write_str(tr!("Im Repository gibt es neue Änderungen. Hole sie zuerst mit Pull und pushe dann erneut."))
+                f.write_str(tr!("The repository has new changes. Pull them first, then push again."))
             }
             GitError::Unrelated { branch } => f.write_str(&tr!(
-                "Der Branch „{branch}“ enthält eine andere Versionsgeschichte. Wähle einen neuen oder leeren Branch – oder klone das Repository als neues Projekt.",
+                "The branch “{branch}” contains a different history. Choose a new or empty branch – or clone the repository as a new project.",
                 branch: branch
             )),
             GitError::Overlap { paths } => f.write_str(&tr!(
-                "Diese Dateien gibt es hier und im Repository mit unterschiedlichem Inhalt: {files}. Wähle einen neuen Branch oder klone das Repository.",
+                "These files exist here and in the repository with different content: {files}. Choose a new branch or clone the repository.",
                 files: paths.join(", ")
             )),
             GitError::DestinationExists(path) => {
-                f.write_str(&tr!("Der Ordner {path} existiert bereits und ist nicht leer.", path: path.display()))
+                f.write_str(&tr!("The folder {path} already exists and is not empty.", path: path.display()))
             }
-            GitError::Timeout => f.write_str(tr!("Git hat zu lange nicht geantwortet.")),
+            GitError::Timeout => f.write_str(tr!("Git took too long to respond.")),
             GitError::Other(message) => write!(f, "{message}"),
         }
     }
 }
 
 fn no_url() -> &'static str {
-    tr!("Bitte eine Repository-Adresse angeben.")
+    tr!("Please enter a repository address.")
 }
 
 #[derive(Debug)]
@@ -464,7 +464,7 @@ fn coalesce(queue: &mut VecDeque<Job>) {
 fn run_guarded(job: Job, env: &[(OsString, OsString)]) -> Vec<Reply> {
     let fallback = blank(&job);
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_job(job, env)))
-        .unwrap_or_else(|_| vec![failed(fallback, GitError::Other(tr!("Interner Fehler bei Git Sync.").into()))])
+        .unwrap_or_else(|_| vec![failed(fallback, GitError::Other(tr!("Internal error in Git Sync.").into()))])
 }
 
 fn run_job(job: Job, env: &[(OsString, OsString)]) -> Vec<Reply> {
@@ -1140,7 +1140,7 @@ impl Cmd<'_> {
             return Ok(None);
         };
         let server = AskpassServer::start(self.host.clone(), creds.clone())
-            .map_err(|e| GitError::Other(tr!("Die Anmeldung ließ sich nicht an Git übergeben: {e}", e: e)))?;
+            .map_err(|e| GitError::Other(tr!("The sign-in could not be passed to Git: {e}", e: e)))?;
         c.env(ASKPASS_SOCKET, &server.socket);
         Ok(Some(server))
     }
@@ -1165,7 +1165,7 @@ impl Cmd<'_> {
         let _login = self.offer_login(&mut command)?;
         let mut child = command.spawn().map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound | std::io::ErrorKind::PermissionDenied => GitError::NotInstalled,
-            _ => GitError::Other(tr!("Git ließ sich nicht starten: {e}", e: e)),
+            _ => GitError::Other(tr!("Git could not be started: {e}", e: e)),
         })?;
         let stdout = Drain::start(child.stdout.take(), self.limit);
         let stderr = Drain::start(child.stderr.take(), STDERR_LIMIT);
@@ -1195,7 +1195,7 @@ impl Cmd<'_> {
                 Err(e) => {
                     signal_group(&child, SIGKILL);
                     let _ = child.wait();
-                    return Err(GitError::Other(tr!("Git ließ sich nicht ausführen: {e}", e: e)));
+                    return Err(GitError::Other(tr!("Git could not be run: {e}", e: e)));
                 }
             }
         };
@@ -1312,7 +1312,7 @@ fn classify(stderr: &str, code: Option<i32>, url: Option<&str>, has_creds: bool,
             })
             .unwrap_or_else(|| dir.display().to_string());
         return GitError::Other(tr!(
-            "Git vertraut diesem Ordner nicht, weil er einem anderen Benutzer gehört. Erlaube ihn im Terminal mit: git config --global --add safe.directory {path}",
+            "Git does not trust this folder because it belongs to another user. Allow it in the terminal with: git config --global --add safe.directory {path}",
             path: path
         ));
     }
@@ -1328,7 +1328,7 @@ fn classify(stderr: &str, code: Option<i32>, url: Option<&str>, has_creds: bool,
         return auth();
     }
     if lower.contains("not found in upstream") {
-        return GitError::Other(tr!("Diesen Branch gibt es im Repository nicht.").into());
+        return GitError::Other(tr!("This branch does not exist in the repository.").into());
     }
     if lower.contains("not found") || lower.contains("does not appear to be a git repository") || has_word(&lower, "404") {
         // GitHub answers "not found" for private repositories when nobody is logged in.
@@ -1341,9 +1341,9 @@ fn classify(stderr: &str, code: Option<i32>, url: Option<&str>, has_creds: bool,
     }
     if NETWORK_HINTS.iter().any(|hint| lower.contains(hint)) {
         return GitError::Other(if host.is_empty() {
-            tr!("Keine Verbindung zum Git-Server. Prüfe die Internetverbindung.").to_string()
+            tr!("Could not connect to the Git server. Check your internet connection.").to_string()
         } else {
-            tr!("Keine Verbindung zu {host}. Prüfe die Internetverbindung.", host: host)
+            tr!("Could not connect to {host}. Check your internet connection.", host: host)
         });
     }
     GitError::Other(detail)
@@ -1367,8 +1367,8 @@ fn tail(stderr: &str, code: Option<i32>) -> String {
         .collect();
     if lines.is_empty() {
         return match code {
-            Some(code) => tr!("Git ist mit Fehler {code} abgebrochen.", code: code),
-            None => tr!("Git wurde abgebrochen.").into(),
+            Some(code) => tr!("Git stopped with error {code}.", code: code),
+            None => tr!("Git was interrupted.").into(),
         };
     }
     lines[lines.len().saturating_sub(6)..].join("\n")
@@ -1402,7 +1402,7 @@ pub fn redact_url(text: &str) -> String {
 }
 
 fn io_error(e: std::io::Error) -> GitError {
-    GitError::Other(tr!("Dateifehler: {e}", e: e))
+    GitError::Other(tr!("File error: {e}", e: e))
 }
 
 fn now_secs() -> u64 {
@@ -1460,7 +1460,7 @@ fn open_repo(g: &Git) -> Result<Option<Repo>, GitError> {
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
     let lines: Vec<&str> = text.split('\n').collect();
     if lines.len() < 5 + OPERATIONS.len() {
-        return Err(GitError::Other(tr!("Git hat unerwartet geantwortet (rev-parse).").into()));
+        return Err(GitError::Other(tr!("Git gave an unexpected answer (rev-parse).").into()));
     }
     // --git-path answers relative to the folder git ran in.
     let at = |i: usize| g.dir.join(lines[i]);
@@ -1476,7 +1476,7 @@ fn open_repo(g: &Git) -> Result<Option<Repo>, GitError> {
         && !same_path(&found, &root)
     {
         return Err(GitError::Other(tr!(
-            "Dieses Repository verweist über core.worktree auf einen anderen Ordner ({path}). Entferne die Einstellung im Terminal.",
+            "This repository points to a different folder through core.worktree ({path}). Remove the setting in the terminal.",
             path: root.display()
         )));
     }
@@ -1721,7 +1721,7 @@ fn resolve(g: &Git, rev: &str) -> Result<Option<String>, GitError> {
 }
 
 fn must_resolve(g: &Git, rev: &str) -> Result<String, GitError> {
-    resolve(g, rev)?.ok_or_else(|| GitError::Other(tr!("Git kennt „{rev}“ nicht.", rev: rev)))
+    resolve(g, rev)?.ok_or_else(|| GitError::Other(tr!("Git does not know “{rev}”.", rev: rev)))
 }
 
 /// HEAD's commit; None while the branch is unborn.
@@ -1733,7 +1733,7 @@ fn count(g: &Git, range: &str) -> Result<usize, GitError> {
     let text = g.cmd(&["rev-list", "--count", range, "--"]).read()?;
     text.trim()
         .parse()
-        .map_err(|_| GitError::Other(tr!("Git hat unerwartet geantwortet: {text}", text: text)))
+        .map_err(|_| GitError::Other(tr!("Git gave an unexpected answer: {text}", text: text)))
 }
 
 /// Commits of `upstream` that `head` lacks (all of them when there is no head yet).
@@ -1820,7 +1820,7 @@ fn fetch_upstream(g: &Git, up: &Upstream) -> Result<bool, GitError> {
             // The branch we were tracking is gone (renamed or deleted). Do not silently treat
             // this as "up to date" and later recreate it with the next push.
             return Err(GitError::Other(tr!(
-                "Der Branch „{branch}“ wurde im Repository gelöscht oder umbenannt. Verbinde das Projekt im Terminal mit dem neuen Branch.",
+                "The branch “{branch}” was deleted or renamed in the repository. Connect the project to the new branch in the terminal.",
                 branch: up.branch
             )));
         }
@@ -1913,7 +1913,7 @@ pub fn push(g: &Git, message: &str, id: &Identity) -> Result<PushOutcome, GitErr
     let (_, st, up) = ready(g)?;
     let id = id.or(&st.config_identity);
     if !id.is_complete() {
-        return Err(GitError::Other(tr!("Name und E-Mail-Adresse fehlen.").into()));
+        return Err(GitError::Other(tr!("Name and email address are missing.").into()));
     }
     let upstream = if fetch_upstream(g, &up)? {
         Some(must_resolve(g, &up.tracking())?)
@@ -1929,7 +1929,7 @@ pub fn push(g: &Git, message: &str, id: &Identity) -> Result<PushOutcome, GitErr
         && upstream.is_some()
     {
         return Err(GitError::Other(tr!(
-            "Der Branch „{local}“ verfolgt „{remote}/{branch}“. Ein Push würde nach „{target}“ schreiben. Benenne den Branch um oder verbinde ihn im Terminal neu.",
+            "The branch “{local}” tracks “{remote}/{branch}”. A push would write to “{target}”. Rename the branch or reconnect it in the terminal.",
             local: local, remote: up.remote, branch: up.branch, target: up.branch
         )));
     }
@@ -1969,14 +1969,14 @@ pub fn reset(g: &Git, id: &Identity) -> Result<ResetOutcome, GitError> {
     let (repo, st, up) = ready(g)?;
     if !fetch_upstream(g, &up)? {
         return Err(GitError::Other(tr!(
-            "Den Branch „{branch}“ gibt es im Repository noch nicht.",
+            "The branch “{branch}” does not exist in the repository yet.",
             branch: up.branch
         )));
     }
     let upstream = must_resolve(g, &up.tracking())?;
     let Some(head) = head_commit(g, &st)? else {
         return Err(GitError::Other(
-            tr!("Der Branch hat hier noch keine Commits. Hole die Änderungen zuerst mit Pull.").into(),
+            tr!("The branch has no commits here yet. Pull the changes first.").into(),
         ));
     };
     // The user was shown the project folder's changes only: nothing else may be dropped.
@@ -1984,13 +1984,13 @@ pub fn reset(g: &Git, id: &Identity) -> Result<ResetOutcome, GitError> {
     if !outside.is_empty() {
         outside.truncate(8);
         return Err(GitError::Other(tr!(
-            "Im Repository gibt es Änderungen außerhalb des Projektordners: {files}. Sichere oder verwirf sie zuerst im Terminal.",
+            "The repository has changes outside the project folder: {files}. Commit or discard them in the terminal first.",
             files: outside.join(", ")
         )));
     }
     stage_ignored_in_the_way(g, &repo, &upstream)?;
     let id = id.or(&st.config_identity).or(&placeholder_identity());
-    let work = snapshot(g, &repo, &id, "Zurücksetzen")?;
+    let work = snapshot(g, &repo, &id, "Reset")?;
     if work.is_none() && head == upstream {
         return Ok(ResetOutcome::default());
     }
@@ -2019,7 +2019,7 @@ pub fn link(g: &Git, url: &str, branch: &str) -> Result<(), GitError> {
         return Err(GitError::Other(no_url().into()));
     }
     if branch.is_empty() {
-        return Err(GitError::Other(tr!("Bitte einen Branch angeben.").into()));
+        return Err(GitError::Other(tr!("Please enter a branch.").into()));
     }
     check_branch(g, &g.dir, branch)?;
     let mut created = Created::default();
@@ -2057,7 +2057,7 @@ pub fn clone_repo(g: &Git, url: &str, branch: Option<&str>, dest: &Path) -> Resu
         return Err(GitError::DestinationExists(dest.to_path_buf()));
     }
     let (Some(parent), Some(name)) = (dest.parent(), dest.file_name()) else {
-        return Err(GitError::Other(tr!("Ungültiger Zielordner: {path}", path: dest.display())));
+        return Err(GitError::Other(tr!("Invalid destination folder: {path}", path: dest.display())));
     };
     let created = !dest.exists();
     std::fs::create_dir_all(parent).map_err(io_error)?;
@@ -2108,7 +2108,7 @@ fn analyse(g: &Git, repo: &Repo, base: Option<&str>, upstream: &str) -> Result<(
         let mut paths: Vec<String> = collisions.into_iter().collect();
         paths.truncate(8);
         return Err(GitError::Other(tr!(
-            "Datei- und Ordnernamen kollidieren zwischen Ordner und Repository: {files}. Benenne sie um und versuche es erneut.",
+            "File and folder names collide between the folder and the repository: {files}. Rename them and try again.",
             files: paths.join(", ")
         )));
     }
@@ -2390,7 +2390,7 @@ fn snapshot(g: &Git, repo: &Repo, id: &Identity, before: &str) -> Result<Option<
 fn keep_snapshot(g: &Git, repo: &Repo, id: &Identity, before: &str) -> Result<Option<Backup>, GitError> {
     let sha = g
         .cmd(&["stash", "create"])
-        .arg(format!("Typisch: Sicherung vor {before}"))
+        .arg(format!("Typisch: backup before {before}"))
         .in_dir(&repo.root)
         .identity(id)
         .read()?;
@@ -2422,9 +2422,7 @@ fn keep_ref(g: &Git, repo: &Repo, sha: &str) -> Result<Backup, GitError> {
             return Err(cmd.error(&out));
         }
     }
-    Err(GitError::Other(
-        tr!("Die Sicherung der lokalen Änderungen ließ sich nicht anlegen.").into(),
-    ))
+    Err(GitError::Other(tr!("The backup of the local changes could not be created.").into()))
 }
 
 /// The commits a pull into a branch with history works with.
@@ -2526,14 +2524,14 @@ fn merge_commits(g: &Git, repo: &Repo, up: &Upstream, c: &Commits, choices: &[(S
     Ok(())
 }
 
-/// git refusing to overwrite files that are not part of the snapshot (ignored ones), in German.
+/// git refusing to overwrite files that are not part of the snapshot (ignored ones), in the interface language.
 fn overwritten(stderr: &str) -> Option<GitError> {
     if !stderr.contains("would be overwritten by merge") {
         return None;
     }
     let files: Vec<&str> = stderr.lines().filter(|line| line.starts_with('\t')).map(str::trim).collect();
     Some(GitError::Other(tr!(
-        "Der Pull würde diese Dateien überschreiben: {files}. Verschiebe oder lösche sie zuerst.",
+        "The pull would overwrite these files: {files}. Move or delete them first.",
         files: files.join(", ")
     )))
 }
@@ -2566,7 +2564,7 @@ fn settle(g: &Git, repo: &Repo, paths: &BTreeSet<String>, choices: &[(String, Ch
             && (label == "HEAD" || label.starts_with("Stashed changes"))
         {
             return Err(GitError::Other(tr!(
-                "Datei- und Ordnernamen kollidieren ({path}). Benenne einen davon um und versuche es erneut.",
+                "File and folder names collide ({path}). Rename one of them and try again.",
                 path: path
             )));
         }
@@ -2620,7 +2618,7 @@ fn put_version(g: &Git, repo: &Repo, rev: &str, path: &str) -> Result<(), GitErr
             std::fs::remove_file(&file).map_err(io_error)?;
         } else if other_case {
             return Err(GitError::Other(tr!(
-                "Die Datei {path} gibt es hier nur in anderer Groß-/Kleinschreibung. Benenne sie um und versuche es erneut.",
+                "The file {path} exists here only with different upper/lower case. Rename it and try again.",
                 path: path
             )));
         }
@@ -2638,7 +2636,7 @@ fn recover(g: &Git, repo: &Repo, head: &str, backup: Option<&Backup>, error: Git
         }
         Err(restore) => match backup {
             Some(backup) => GitError::Other(tr!(
-                "{error}\nDeine lokalen Änderungen sind gesichert: git stash apply {name} (Wiederherstellen: {restore})",
+                "{error}\nYour local changes are backed up: git stash apply {name} (restoring: {restore})",
                 error: error, name: backup.name, restore: restore
             )),
             None => GitError::Other(format!("{error}\n{restore}")),
@@ -2711,9 +2709,9 @@ fn finish_interrupted_pull(g: &Git, repo: &Repo) -> Result<(), GitError> {
         let hint = journal
             .backup
             .as_ref()
-            .map(|b| tr!("\nDeine lokalen Änderungen sind gesichert: git stash apply {name}", name: b.name))
+            .map(|b| tr!("\nYour local changes are backed up: git stash apply {name}", name: b.name))
             .unwrap_or_default();
-        GitError::Other(tr!("Ein unterbrochener Pull ließ sich nicht wiederherstellen: {e}{hint}", e: e, hint: hint))
+        GitError::Other(tr!("An interrupted pull could not be restored: {e}{hint}", e: e, hint: hint))
     })?;
     remove_journal(repo);
     Ok(())
@@ -2835,11 +2833,7 @@ fn commit_project(g: &Git, st: &RepoStatus, message: &str, id: &Identity) -> Res
         return Ok(None);
     }
     let message = message.trim();
-    let message = if message.is_empty() {
-        tr!("Änderungen aus Typisch")
-    } else {
-        message
-    };
+    let message = if message.is_empty() { tr!("Changes from Typisch") } else { message };
     g.cmd(&["commit", "-q", "-m", message, "--", "."]).identity(id).run()?;
     must_resolve(g, "HEAD").map(Some)
 }
@@ -2896,7 +2890,7 @@ fn undo_commit(g: &Git, created: &str, parent: Option<&str>) {
                 .cmd(&[
                     "update-ref",
                     "-m",
-                    "Typisch: Commit nach fehlgeschlagenem Push zurückgenommen",
+                    "Typisch: commit undone after a failed push",
                     "HEAD",
                     parent,
                     created,
@@ -2955,7 +2949,7 @@ fn link_inner(g: &Git, url: &str, branch: &str, created: &mut Created) -> Result
         None => {
             let dot_git = g.dir.join(".git");
             if std::fs::symlink_metadata(&dot_git).is_ok() {
-                return Err(GitError::Other(tr!("Der Ordner enthält einen beschädigten .git-Ordner.").into()));
+                return Err(GitError::Other(tr!("The folder contains a damaged .git folder.").into()));
             }
             g.cmd(&["init", "-q"]).arg(format!("--initial-branch={branch}")).run()?;
             created.git_dir = Some(dot_git);
@@ -2972,7 +2966,7 @@ fn link_inner(g: &Git, url: &str, branch: &str, created: &mut Created) -> Result
     // linking it would rewire the outer repository and push its whole history.
     if !repo.prefix.is_empty() {
         return Err(GitError::Other(tr!(
-            "Der Projektordner liegt innerhalb des Git-Repositories {path}. Öffne diesen Ordner als Projekt oder klone das Repository als neues Projekt.",
+            "The project folder lies inside the Git repository {path}. Open that folder as the project or clone the repository as a new project.",
             path: repo.root.display()
         )));
     }
@@ -3026,7 +3020,7 @@ fn link_inner(g: &Git, url: &str, branch: &str, created: &mut Created) -> Result
 fn check_branch(g: &Git, dir: &Path, branch: &str) -> Result<(), GitError> {
     let checked = g.cmd(&["check-ref-format", "--branch", branch]).in_dir(dir).output()?;
     if branch.starts_with('-') || !checked.ok() || checked.text() != branch {
-        return Err(GitError::Other(tr!("„{branch}“ ist kein gültiger Branch-Name.", branch: branch)));
+        return Err(GitError::Other(tr!("“{branch}” is not a valid branch name.", branch: branch)));
     }
     Ok(())
 }
@@ -3074,7 +3068,7 @@ fn clone_into(g: &Git, url: &str, branch: Option<&str>, parent: &Path, name: &Os
         let heads = g.cmd(&["ls-remote", "--heads", "--", url]).in_dir(parent).network(url).read()?;
         if !heads.trim().is_empty() {
             return Err(GitError::Other(
-                tr!("Den Branch „{wanted}“ gibt es im Repository nicht.", wanted: wanted),
+                tr!("The branch “{wanted}” does not exist in the repository.", wanted: wanted),
             ));
         }
         let retry = clone(None);
@@ -3239,14 +3233,14 @@ pub fn display_url(url: &str) -> String {
     }
 }
 
-/// The folder name for a clone: the last path segment without ".git"; "Projekt" if there is none.
+/// The folder name for a clone: the last path segment without ".git"; "Project" if there is none.
 pub fn repo_name(url: &str) -> String {
     let a = address(url);
     let path = a.path.trim_end_matches(['/', '\\']);
     let last = path.rsplit(['/', '\\', ':']).next().unwrap_or("");
     let name = last.strip_suffix(".git").unwrap_or(last).trim();
     if name.is_empty() || name == "." || name == ".." {
-        tr!("Projekt").into()
+        tr!("Project").into()
     } else {
         name.into()
     }
@@ -3261,17 +3255,17 @@ pub fn token_url(host: &str) -> Option<&'static str> {
     }
 }
 
-/// Short age for badges: "jetzt", "5 min", "3 h", "2 T", "6 W" (weeks from 14 days on).
+/// Short age for badges: "jetzt", "5 min", "3 h", "2 T", "6 w" (weeks from 14 days on).
 pub fn relative_time(secs_ago: u64) -> String {
     const MIN: u64 = 60;
     const HOUR: u64 = 60 * MIN;
     const DAY: u64 = 24 * HOUR;
     match secs_ago {
-        s if s < MIN => tr!("jetzt").into(),
+        s if s < MIN => tr!("now").into(),
         s if s < HOUR => format!("{} min", s / MIN),
         s if s < DAY => format!("{} h", s / HOUR),
-        s if s < 14 * DAY => tr!("{n} T", n: s / DAY),
-        s => tr!("{n} W", n: s / (7 * DAY)),
+        s if s < 14 * DAY => tr!("{n} d", n: s / DAY),
+        s => tr!("{n} w", n: s / (7 * DAY)),
     }
 }
 
@@ -3773,7 +3767,7 @@ mod tests {
 
         let err = link(&sb.git(&project), &url, "main").unwrap_err();
         assert!(
-            matches!(&err, GitError::Other(m) if m.contains("innerhalb des Git-Repositories")),
+            matches!(&err, GitError::Other(m) if m.contains("inside the Git repository")),
             "{err:?}"
         );
         assert!(!project.join(".git").exists(), "nothing was initialised here");
@@ -3843,7 +3837,7 @@ mod tests {
 
         let err = pull(&sb.git(&a), &[], &me()).unwrap_err();
         assert!(
-            matches!(&err, GitError::Other(m) if m.contains("kollidieren zwischen Ordner und Repository")),
+            matches!(&err, GitError::Other(m) if m.contains("collide between the folder and the repository")),
             "{err:?}"
         );
         assert!(a.join("Bilder/logo.png").exists(), "the folder was not touched");
@@ -3982,7 +3976,7 @@ mod tests {
 
         let err = push(&sb.git(&a), "Entwurf", &me()).unwrap_err();
         assert!(
-            matches!(&err, GitError::Other(m) if m.contains("Ein Push würde nach „main“ schreiben")),
+            matches!(&err, GitError::Other(m) if m.contains("A push would write to “main”")),
             "{err:?}"
         );
         assert_eq!(sb.head(&a), before, "nothing was committed");
@@ -3996,10 +3990,7 @@ mod tests {
         sb.run(&sb.path("remote.git"), &["update-ref", "-d", "refs/heads/main"]);
 
         let err = fetch(&sb.git(&a)).unwrap_err();
-        assert!(
-            matches!(&err, GitError::Other(m) if m.contains("gelöscht oder umbenannt")),
-            "{err:?}"
-        );
+        assert!(matches!(&err, GitError::Other(m) if m.contains("deleted or renamed")), "{err:?}");
         // The stale tracking ref stays, so the status does not pretend everything is fine.
         assert!(sb.status(&a).remote_branch_exists);
     }
@@ -4015,7 +4006,7 @@ mod tests {
         let before = sb.head(&a);
         // A pull got as far as its snapshot and its work-tree reset, then died: journal, backup
         // commit and a work tree at the upstream commit, without the local changes.
-        let sha = sb.run(&a, &["stash", "create", "Typisch: Sicherung vor Pull"]);
+        let sha = sb.run(&a, &["stash", "create", "Typisch: backup before Pull"]);
         assert!(!sha.is_empty());
         let journal = sb.output(&a, &["rev-parse", "--git-path", "typisch-pull"]).text();
         std::fs::write(a.join(journal.trim()), format!("{before}\nrefs/typisch/backup/1\n{sha}\n")).unwrap();
@@ -4056,7 +4047,7 @@ mod tests {
         assert_eq!(push(&sb.git(&a), "  \n", &Identity::default()).unwrap().commits, 1);
         assert_eq!(
             sb.run(&a, &["log", "-1", "--format=%s|%an|%ae"]),
-            "Änderungen aus Typisch|Konfig Name|konfig@example.com"
+            "Changes from Typisch|Konfig Name|konfig@example.com"
         );
     }
 
@@ -4067,7 +4058,7 @@ mod tests {
         let before = sb.head(&a);
         let err = push(&sb.git(&a), "x", &Identity::default()).unwrap_err();
         assert!(
-            matches!(&err, GitError::Other(m) if m == "Name und E-Mail-Adresse fehlen."),
+            matches!(&err, GitError::Other(m) if m == "Name and email address are missing."),
             "{err:?}"
         );
         assert_eq!(sb.head(&a), before);
@@ -4409,7 +4400,7 @@ mod tests {
 
         let err = pull(&sb.git(&a), &[], &me()).unwrap_err();
         assert!(
-            matches!(&err, GitError::Other(m) if m.contains("überschreiben: main.pdf")),
+            matches!(&err, GitError::Other(m) if m.contains("overwrite these files: main.pdf")),
             "{err:?}"
         );
         assert_eq!(read(&a.join("main.pdf")).as_deref(), Some("meine PDF\n"));
@@ -4593,7 +4584,7 @@ mod tests {
         let err = pull(&sb.git(&a), &[], &me()).unwrap_err();
         let message = err.to_string();
         assert!(message.contains("Hook sagt nein"), "{message}");
-        assert!(!message.contains("gesichert"), "recovery succeeded: {message}");
+        assert!(!message.contains("backed up"), "recovery succeeded: {message}");
         assert_eq!(sb.head(&a), local);
         assert_eq!(read(&a.join("text.typ")).as_deref(), Some("t lokal\n"));
         assert_eq!(read(&a.join("notiz.typ")).as_deref(), Some("n\n"));
@@ -4799,7 +4790,7 @@ mod tests {
 
         let err = reset(&sb.git(&project), &me()).unwrap_err();
         assert!(
-            matches!(&err, GitError::Other(m) if m.contains("außerhalb des Projektordners: README.md")),
+            matches!(&err, GitError::Other(m) if m.contains("outside the project folder: README.md")),
             "{err:?}"
         );
         assert_eq!(read(&project.join("main.typ")).as_deref(), Some("kaputt\n"));
@@ -4816,12 +4807,12 @@ mod tests {
     fn reset_needs_a_branch_in_the_repository() {
         let sb = Sandbox::new("reset-empty");
         let url = sb.bare("remote.git");
-        let dir = sb.path("Projekt");
+        let dir = sb.path("Project");
         write(&dir.join("main.typ"), "1\n");
         link(&sb.git(&dir), &url, "main").unwrap();
 
         let err = reset(&sb.git(&dir), &me()).unwrap_err();
-        assert!(matches!(&err, GitError::Other(m) if m.contains("noch nicht")), "{err:?}");
+        assert!(matches!(&err, GitError::Other(m) if m.contains("yet")), "{err:?}");
         assert_eq!(read(&dir.join("main.typ")).as_deref(), Some("1\n"));
     }
 
@@ -4979,8 +4970,8 @@ mod tests {
         assert_eq!(repo_name(file), "buch");
 
         assert_eq!(repo_name(r"C:\Repos\buch"), "buch");
-        assert_eq!(repo_name(""), "Projekt");
-        assert_eq!(repo_name("https://github.com/"), "Projekt");
+        assert_eq!(repo_name(""), "Project");
+        assert_eq!(repo_name("https://github.com/"), "Project");
         assert_eq!(
             token_url("github.com"),
             Some("https://github.com/settings/tokens/new?scopes=repo&description=Typisch")
@@ -4993,17 +4984,17 @@ mod tests {
     fn relative_times_are_short() {
         let day = 24 * 3600;
         let cases = [
-            (0, "jetzt"),
-            (59, "jetzt"),
+            (0, "now"),
+            (59, "now"),
             (60, "1 min"),
             (36 * 60, "36 min"),
             (3599, "59 min"),
             (3600, "1 h"),
             (day - 1, "23 h"),
-            (day, "1 T"),
-            (13 * day, "13 T"),
-            (14 * day, "2 W"),
-            (42 * day, "6 W"),
+            (day, "1 d"),
+            (13 * day, "13 d"),
+            (14 * day, "2 w"),
+            (42 * day, "6 w"),
         ];
         for (secs, text) in cases {
             assert_eq!(relative_time(secs), text, "{secs} s");
@@ -5062,7 +5053,7 @@ mod tests {
         ));
         let offline = "fatal: unable to access 'https://github.com/a/b.git/': Could not resolve host: github.com";
         assert!(
-            matches!(classify(offline, Some(128), https, false, dir), GitError::Other(m) if m.contains("Keine Verbindung zu github.com"))
+            matches!(classify(offline, Some(128), https, false, dir), GitError::Other(m) if m.contains("Could not connect to github.com"))
         );
         // "403" only as a word.
         let branch = "fatal: couldn't find remote ref refs/heads/projekt-2403";
@@ -5079,7 +5070,7 @@ mod tests {
             tail((1..=9).map(|n| format!("l{n}\n")).collect::<String>().as_str(), Some(1)),
             "l4\nl5\nl6\nl7\nl8\nl9"
         );
-        assert_eq!(tail("", Some(128)), "Git ist mit Fehler 128 abgebrochen.");
+        assert_eq!(tail("", Some(128)), "Git stopped with error 128.");
     }
 
     #[test]
@@ -5266,7 +5257,7 @@ u UU N... 100644 100644 100644 100644 aaaa bbbb cccc Konflikt Datei.typ\0\
         // Two addresses in one text, and one that ends without a path.
         assert_eq!(redact_url("https://a:pw@x/y https://b:pw@z"), "https://a@x/y https://b@z");
         let e = GitError::RepoNotFound("https://erika:geheim@github.com/a/b.git".into());
-        assert_eq!(e.to_string(), "Repository nicht gefunden: https://erika@github.com/a/b.git");
+        assert_eq!(e.to_string(), "Repository not found: https://erika@github.com/a/b.git");
     }
 
     #[test]
@@ -5289,11 +5280,11 @@ u UU N... 100644 100644 100644 100644 aaaa bbbb cccc Konflikt Datei.typ\0\
 
         assert_eq!(
             GitError::NeedsPull { behind: 2 }.to_string(),
-            "Im Repository gibt es neue Änderungen. Hole sie zuerst mit Pull und pushe dann erneut."
+            "The repository has new changes. Pull them first, then push again."
         );
         assert_eq!(
             GitError::InProgress("Merge".into()).to_string(),
-            "Im Repository ist ein Merge nicht abgeschlossen. Schließe ihn zuerst im Terminal ab."
+            "The repository has an unfinished Merge. Finish it in the terminal first."
         );
         assert_eq!(
             GitError::AuthRequired {
@@ -5302,14 +5293,14 @@ u UU N... 100644 100644 100644 100644 aaaa bbbb cccc Konflikt Datei.typ\0\
                 detail: "x".into()
             }
             .to_string(),
-            "Anmeldung bei github.com erforderlich."
+            "Sign-in to github.com required."
         );
         assert_eq!(
             GitError::Overlap {
                 paths: strings(&["a.typ", "b.typ"])
             }
             .to_string(),
-            "Diese Dateien gibt es hier und im Repository mit unterschiedlichem Inhalt: a.typ, b.typ. Wähle einen neuen Branch oder klone das Repository."
+            "These files exist here and in the repository with different content: a.typ, b.typ. Choose a new branch or clone the repository."
         );
 
         let a = Identity {

@@ -1,18 +1,19 @@
-//! Two interface languages: German (the language of the strings in the code) and English.
+//! The interface languages: English (the language of the strings in the code) and German.
 //!
-//! The German strings double as lookup keys: `tr!("Ordner öffnen …")` shows that exact text in
-//! German and the dictionary's English translation otherwise. A missing translation falls back
-//! to the German text, so the interface never breaks — it just stays German until translated.
+//! The English strings double as lookup keys: `tr!("Open Folder…")` shows that exact text in
+//! English and the dictionary's translation otherwise. A missing translation falls back to the
+//! English text, so the interface never breaks — it just stays English until translated.
 
-mod en_app;
-mod en_git;
-mod en_gitui;
-mod en_ide;
-mod en_menu;
-mod en_misc;
-mod en_refsync;
-mod en_screens;
-mod en_zotero;
+mod de_app;
+mod de_git;
+mod de_gitui;
+mod de_ide;
+mod de_menu;
+mod de_misc;
+mod de_refsync;
+mod de_screens;
+mod de_templates;
+mod de_zotero;
 
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -22,8 +23,8 @@ use std::sync::atomic::{AtomicU8, Ordering};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Lang {
-    De,
     En,
+    De,
 }
 
 impl Lang {
@@ -46,19 +47,23 @@ impl Lang {
 }
 
 /// The active language. Only ever changed at startup and from the settings.
-static LANG: AtomicU8 = AtomicU8::new(0); // 0 = Lang::De
+static LANG: AtomicU8 = AtomicU8::new(Lang::En as u8);
 
 pub fn lang() -> Lang {
-    if LANG.load(Ordering::Relaxed) == 1 { Lang::En } else { Lang::De }
+    if LANG.load(Ordering::Relaxed) == Lang::De as u8 {
+        Lang::De
+    } else {
+        Lang::En
+    }
 }
 
 pub fn set(lang: Lang) {
     LANG.store(lang as u8, Ordering::Relaxed);
 }
 
-/// The system's language, German when the locale is one Typisch doesn't know.
+/// The system's language, English when the locale is one Typisch doesn't know.
 pub fn system_lang() -> Lang {
-    sys_locale::get_locale().and_then(|l| Lang::from_code(&l)).unwrap_or(Lang::De)
+    sys_locale::get_locale().and_then(|l| Lang::from_code(&l)).unwrap_or(Lang::En)
 }
 
 /// The language the `TYPISCH_LANG` environment variable asks for (tests and screenshots).
@@ -67,75 +72,80 @@ pub fn env_lang() -> Option<Lang> {
 }
 
 /// Chosen once at startup: the `TYPISCH_LANG` environment variable, then the saved setting,
-/// then the system language, then German.
+/// then the system language, then English.
 pub fn init(saved: Option<Lang>) {
     set(env_lang().or(saved).unwrap_or_else(system_lang));
 }
 
-/// The English text for the German UI string, if it is translated.
-pub fn en(de: &str) -> Option<&'static str> {
-    EN.get(de).copied()
+/// The German text for the English UI string, if it is translated.
+pub fn de(en: &str) -> Option<&'static str> {
+    DE.get(en).copied()
 }
 
-/// Translates a German UI string into the active language. In German the text is the key itself.
-pub fn t(de: &'static str) -> &'static str {
-    translate(lang(), de)
+/// Translates an English UI string into the active language. In English the text is the key itself.
+pub fn t(en: &'static str) -> &'static str {
+    translate(lang(), en)
 }
 
-/// The English text for the German UI string `de`, or the German text itself as the fallback.
-pub fn translate(lang: Lang, de: &'static str) -> &'static str {
+/// The text for the English UI string `en` in `lang`, or the English text itself as the fallback.
+pub fn translate(lang: Lang, en: &'static str) -> &'static str {
     match lang {
-        Lang::De => de,
-        Lang::En => en(de).unwrap_or(de),
+        Lang::En => en,
+        Lang::De => de(en).unwrap_or(en),
     }
 }
 
-/// Like [`t`] for a German word that needs different English words in different places:
-/// `tc("Darstellung", "Menü")` looks up the entry `"Darstellung [Menü]"`.
-pub fn tc(de: &'static str, context: &str) -> &'static str {
+/// Like [`t`] for an English word that needs different translations in different places:
+/// `tc("View", "Mac menu")` looks up the entry `"View [Mac menu]"`.
+pub fn tc(en: &'static str, context: &str) -> &'static str {
     match lang() {
-        Lang::De => de,
-        Lang::En => EN
-            .get(format!("{de} [{context}]").as_str())
-            .copied()
-            .unwrap_or_else(|| translate(Lang::En, de)),
+        Lang::En => en,
+        Lang::De => de(&format!("{en} [{context}]")).unwrap_or_else(|| translate(Lang::De, en)),
     }
 }
 
-/// A German month name in the active language: the release date in Cargo.toml is written in German.
-pub fn month(de: &str) -> &str {
-    if lang() == Lang::De {
-        return de;
+/// An English month name in the active language: the release date in Cargo.toml is written in English.
+pub fn month(en: &str) -> &str {
+    if lang() == Lang::En {
+        return en;
     }
-    match de {
-        "Januar" => "January",
-        "Februar" => "February",
-        "März" => "March",
-        "Mai" => "May",
-        "Juni" => "June",
-        "Juli" => "July",
-        "Oktober" => "October",
-        "Dezember" => "December",
+    match en {
+        "January" => "Januar",
+        "February" => "Februar",
+        "March" => "März",
+        "May" => "Mai",
+        "June" => "Juni",
+        "July" => "Juli",
+        "October" => "Oktober",
+        "December" => "Dezember",
         same => same,
     }
 }
 
+/// The document of the built-in template with the English name `name`, if it is translated.
+pub fn template_source(lang: Lang, name: &str) -> Option<&'static str> {
+    match lang {
+        Lang::En => None,
+        Lang::De => de_templates::SOURCES.iter().find(|(n, _)| *n == name).map(|(_, source)| *source),
+    }
+}
+
 /// Like [`t`], but fills `{name}` placeholders, because the word order differs between languages.
-pub fn tf(de: &'static str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
-    fill(lang(), de, args)
+pub fn tf(en: &'static str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
+    fill(lang(), en, args)
 }
 
 /// Like [`translate`], with `{name}` placeholders filled in.
-pub fn fill(lang: Lang, de: &'static str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
-    let mut s = translate(lang, de).to_string();
+pub fn fill(lang: Lang, en: &'static str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
+    let mut s = translate(lang, en).to_string();
     for (name, value) in args {
         s = s.replace(&format!("{{{name}}}"), &value.to_string());
     }
     s
 }
 
-/// Translates a UI string: `tr!("Ordner öffnen …")`, with placeholders
-/// `tr!("Verbinde mit {url} …", url: url)`. The German text is the key and the fallback.
+/// Translates a UI string: `tr!("Open Folder…")`, with placeholders
+/// `tr!("Sign in to {host}", host: host)`. The English text is the key and the fallback.
 #[macro_export]
 macro_rules! tr {
     ($key:literal) => { $crate::i18n::t($key) };
@@ -146,19 +156,19 @@ macro_rules! tr {
 
 type Entry = (&'static str, &'static str);
 
-static EN: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| EN_GROUPS.iter().copied().flatten().copied().collect());
+static DE: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| DE_GROUPS.iter().copied().flatten().copied().collect());
 
 /// All dictionaries, for the map above and the tests below.
-const EN_GROUPS: &[&[Entry]] = &[
-    en_app::EN,
-    en_git::EN,
-    en_gitui::EN,
-    en_ide::EN,
-    en_menu::EN,
-    en_misc::EN,
-    en_refsync::EN,
-    en_screens::EN,
-    en_zotero::EN,
+const DE_GROUPS: &[&[Entry]] = &[
+    de_app::DE,
+    de_git::DE,
+    de_gitui::DE,
+    de_ide::DE,
+    de_menu::DE,
+    de_misc::DE,
+    de_refsync::DE,
+    de_screens::DE,
+    de_zotero::DE,
 ];
 
 #[cfg(test)]
@@ -167,22 +177,22 @@ mod tests {
     use std::collections::BTreeSet;
 
     #[test]
-    fn german_shows_the_key_itself() {
-        assert_eq!(translate(Lang::De, "Ordner öffnen …"), "Ordner öffnen …");
+    fn english_shows_the_key_itself() {
+        assert_eq!(translate(Lang::En, "Open Folder…"), "Open Folder…");
     }
 
     #[test]
-    fn english_falls_back_to_german() {
+    fn german_falls_back_to_english() {
         assert_eq!(
-            translate(Lang::En, "Diese Zeichenkette ist garantiert nie übersetzt"),
-            "Diese Zeichenkette ist garantiert nie übersetzt"
+            translate(Lang::De, "This string is guaranteed never to be translated"),
+            "This string is guaranteed never to be translated"
         );
     }
 
     #[test]
     fn placeholders_are_filled() {
-        assert_eq!(fill(Lang::De, "Lade {n} Dateien", &[("n", &7)]), "Lade 7 Dateien");
-        assert_eq!(fill(Lang::En, "Lade {n} Dateien", &[("n", &7)]), "Lade 7 Dateien");
+        assert_eq!(fill(Lang::En, "{n} results", &[("n", &7)]), "7 results");
+        assert_eq!(fill(Lang::De, "{n} results", &[("n", &7)]), "7 Ergebnisse");
     }
 
     #[test]
@@ -195,30 +205,30 @@ mod tests {
     /// Every entry must be a real translation: non-empty, changed, with the same {placeholders}.
     #[test]
     fn entries_are_translations() {
-        for group in EN_GROUPS {
-            for &(de, en) in group.iter() {
-                assert!(!de.is_empty() && !en.is_empty(), "empty entry {de:?}");
-                assert_ne!(de, en, "unchanged entry {de:?}");
-                assert_eq!(placeholders(de), placeholders(en), "different placeholders for {de:?}");
+        for group in DE_GROUPS {
+            for &(en, de) in group.iter() {
+                assert!(!de.is_empty() && !en.is_empty(), "empty entry {en:?}");
+                assert_ne!(de, en, "unchanged entry {en:?}");
+                assert_eq!(placeholders(de), placeholders(en), "different placeholders for {en:?}");
             }
         }
     }
 
-    /// The same German text must always be translated the same way (the map would hide the conflict).
+    /// The same English text must always be translated the same way (the map would hide the conflict).
     #[test]
     fn entries_are_consistent() {
         let mut seen: HashMap<&'static str, &'static str> = HashMap::new();
-        for group in EN_GROUPS {
-            for &(de, en) in group.iter() {
-                if let Some(prev) = seen.insert(de, en) {
-                    assert_eq!(prev, en, "conflicting translations for {de:?}");
+        for group in DE_GROUPS {
+            for &(en, de) in group.iter() {
+                if let Some(prev) = seen.insert(en, de) {
+                    assert_eq!(prev, de, "conflicting translations for {en:?}");
                 }
             }
         }
     }
 
-    /// Every `tr!("…")` and `tc("…", "…")` in the code has an English text, so nothing stays
-    /// German by accident. A text that reads the same in both languages is not wrapped at all.
+    /// Every `tr!("…")` and `tc("…", "…")` in the code has a German text, so nothing stays
+    /// English by accident. A text that reads the same in both languages is not wrapped at all.
     #[test]
     fn every_string_in_the_code_is_translated() {
         let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -243,23 +253,34 @@ mod tests {
                         }
                     };
                     found += 1;
-                    if !EN.contains_key(key.as_str()) {
+                    if !DE.contains_key(key.as_str()) {
                         missing.push(format!("{name}: {key:?}"));
                     }
                 }
             }
         }
         assert!(found > 300, "the scan found only {found} strings");
-        assert!(missing.is_empty(), "without an English text:\n{}", missing.join("\n"));
+        assert!(missing.is_empty(), "without a German text:\n{}", missing.join("\n"));
     }
 
     /// Template names and descriptions are translated where they are shown (`i18n::t(t.name)`).
     #[test]
     fn templates_are_translated() {
         for t in crate::templates::TEMPLATES {
-            assert!(en(t.description).is_some(), "no English description for {:?}", t.name);
+            assert!(de(t.description).is_some(), "no German description for {:?}", t.name);
             // "Flyer" reads the same in both languages.
-            assert!(en(t.name).is_some() || t.name == "Flyer", "no English name for {:?}", t.name);
+            assert!(de(t.name).is_some() || t.name == "Flyer", "no German name for {:?}", t.name);
+            assert!(
+                t.source.is_empty() || template_source(Lang::De, t.name).is_some(),
+                "no German document for {:?}",
+                t.name
+            );
+        }
+        for (name, _) in de_templates::SOURCES {
+            assert!(
+                crate::templates::TEMPLATES.iter().any(|t| t.name == *name),
+                "no template is called {name:?}"
+            );
         }
     }
 

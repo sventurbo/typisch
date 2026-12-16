@@ -28,11 +28,11 @@ pub const AUTO_SYNC: Duration = Duration::from_secs(5 * 60);
 
 /// The name Zotero gives a person's own library.
 pub fn my_library() -> &'static str {
-    tr!("Meine Bibliothek")
+    tr!("My Library")
 }
 
 fn not_connected() -> &'static str {
-    tr!("Zotero ist nicht verbunden.")
+    tr!("Zotero is not connected.")
 }
 
 /// A project folder and a file in it (relative, with `/`).
@@ -68,7 +68,7 @@ pub struct SyncedFile {
     /// The file inside it.
     pub rel: String,
     pub target: Target,
-    /// Where the entries come from, e.g. "Meine Bibliothek › Doktorarbeit".
+    /// Where the entries come from, e.g. "My Library › Thesis".
     pub source: String,
     /// When the last sync succeeded (seconds since 1970).
     #[serde(default)]
@@ -156,7 +156,7 @@ mod keychain {
     fn path() -> Result<std::path::PathBuf, String> {
         dirs::config_dir()
             .map(|d| d.join("typisch").join("zotero-key"))
-            .ok_or_else(|| crate::tr!("Kein Konfigurationsordner gefunden").to_string())
+            .ok_or_else(|| crate::tr!("No configuration folder found").to_string())
     }
 
     #[cfg(not(target_os = "macos"))]
@@ -220,7 +220,7 @@ pub struct LibraryTree {
 pub struct CollectionRow {
     pub key: String,
     pub name: String,
-    /// "Oberste › Darunter › Diese"
+    /// "Top › Below › This one"
     pub path: String,
     pub depth: usize,
     pub items: u64,
@@ -323,7 +323,7 @@ impl Keys {
 }
 
 fn no_key() -> &'static str {
-    tr!("Kein Zotero-Schlüssel gespeichert. Bitte in den Einstellungen unter „Konten“ einen Schlüssel eintragen.")
+    tr!("No Zotero key stored. Please enter a key in the settings under “Accounts”.")
 }
 
 fn stored_key(keys: &Keys, retry: bool) -> Result<String, String> {
@@ -339,7 +339,7 @@ fn stored_key(keys: &Keys, retry: bool) -> Result<String, String> {
             let loaded = match keychain::load() {
                 Ok(Some(k)) => KeyState::Present(k),
                 Ok(None) => KeyState::Missing,
-                Err(e) => KeyState::Failed(tr!("Der Zotero-Schlüssel konnte nicht aus dem Schlüsselbund gelesen werden: {e}", e: e)),
+                Err(e) => KeyState::Failed(tr!("The Zotero key could not be read from the keychain: {e}", e: e)),
             };
             let mut slot = keys.state.lock().unwrap_or_else(|e| e.into_inner());
             // A connect or disconnect while the Keychain was being read has the last word.
@@ -369,7 +369,7 @@ fn client<'a>(keys: &Keys, api: &'a mut Option<(String, Client)>, retry: bool) -
 /// Error text for a failed export, with a hint where a refused key can be replaced.
 fn export_error(e: zotero::Error) -> String {
     match e {
-        zotero::Error::Forbidden => format!("{e} {}", tr!("Unter Einstellungen › Konten lässt sich der Schlüssel ersetzen.")),
+        zotero::Error::Forbidden => format!("{e} {}", tr!("The key can be replaced under Settings › Accounts.")),
         e => e.to_string(),
     }
 }
@@ -381,13 +381,20 @@ fn account_worker(rx: Receiver<AccountJob>, tx: Sender<Reply>, keys: KeyCache, c
             AccountJob::Connect { key, generation } => {
                 let mut c = Client::new(Some(key.clone()));
                 let result = match c.key_info() {
-                    Ok(info) if !info.library && !info.groups => Err(
-                        tr!("Dieser Schlüssel darf weder deine Bibliothek noch deine Gruppen lesen. Bitte einen Schlüssel mit Lesezugriff erstellen.")
-                            .to_string(),
-                    ),
-                    Ok(info) => Ok((Account { user_id: info.user_id, username: info.username, display_name: info.display_name }, key)),
+                    Ok(info) if !info.library && !info.groups => Err(tr!(
+                        "This key may read neither your library nor your groups. Please create a key with read access."
+                    )
+                    .to_string()),
+                    Ok(info) => Ok((
+                        Account {
+                            user_id: info.user_id,
+                            username: info.username,
+                            display_name: info.display_name,
+                        },
+                        key,
+                    )),
                     Err(zotero::Error::Forbidden) => {
-                        Err(tr!("Zotero kennt diesen API-Schlüssel nicht. Bitte prüfen, ob er vollständig eingefügt wurde.").to_string())
+                        Err(tr!("Zotero does not know this API key. Please check that it was pasted completely.").to_string())
                     }
                     Err(e) => Err(e.to_string()),
                 };
@@ -468,7 +475,7 @@ fn library_tree(library: LibraryRef, name: String, collections: zotero::Result<V
             library,
             name,
             collections: Vec::new(),
-            error: Some(tr!("Kein Lesezugriff mit diesem Schlüssel").into()),
+            error: Some(tr!("No read access with this key").into()),
         },
         Err(e) => LibraryTree {
             library,
@@ -531,17 +538,17 @@ pub fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-/// "vor 4 Minuten"
+/// "4 minutes ago"
 pub fn ago(then: u64, now: u64) -> String {
     let s = now.saturating_sub(then);
     match s {
-        0..60 => "gerade eben".into(),
-        60..120 => tr!("vor 1 Minute").into(),
-        120..3600 => tr!("vor {n} Minuten", n: s / 60),
-        3600..7200 => tr!("vor 1 Stunde").into(),
-        7200..86400 => tr!("vor {n} Stunden", n: s / 3600),
-        86400..172800 => tr!("vor 1 Tag").into(),
-        _ => tr!("vor {n} Tagen", n: s / 86400),
+        0..60 => tr!("just now").into(),
+        60..120 => tr!("1 minute ago").into(),
+        120..3600 => tr!("{n} minutes ago", n: s / 60),
+        3600..7200 => tr!("1 hour ago").into(),
+        7200..86400 => tr!("{n} hours ago", n: s / 3600),
+        86400..172800 => tr!("1 day ago").into(),
+        _ => tr!("{n} days ago", n: s / 86400),
     }
 }
 
@@ -616,8 +623,8 @@ fn disk_spelling(root: &Path, rel: &str, any_case: bool) -> Option<String> {
     dir.is_file().then(|| parts.join("/"))
 }
 
-/// Whether `rel` exists with exactly this spelling. On a case-insensitive disk `literatur.bib`
-/// also "exists" after a rename to `Literatur.bib` in the Finder, but then it is a different
+/// Whether `rel` exists with exactly this spelling. On a case-insensitive disk `references.bib`
+/// also "exists" after a rename to `References.bib` in the Finder, but then it is a different
 /// file for the editor and must no longer be synced.
 fn exists_exact(root: &Path, rel: &str) -> bool {
     disk_spelling(root, rel, false).as_deref() == Some(rel)
@@ -646,7 +653,7 @@ fn inside(root: &Path, rel: &str) -> bool {
 pub fn header(source: &str) -> String {
     let source: String = source.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
     tr!(
-        "% Automatisch aus Zotero synchronisiert von Typisch. Änderungen in dieser Datei werden überschrieben.\n% Quelle: {source}\n",
+        "% Synced automatically from Zotero by Typisch. Changes to this file will be overwritten.\n% Source: {source}\n",
         source: source
     )
 }
@@ -655,17 +662,17 @@ pub fn header(source: &str) -> String {
 pub fn clean_rel(input: &str) -> Result<String, String> {
     let mut s = input.trim().replace('\\', "/");
     if s.is_empty() {
-        return Err(tr!("Bitte einen Dateinamen eingeben.").into());
+        return Err(tr!("Please enter a file name.").into());
     }
     if s.starts_with('/') || s.contains(':') || s.chars().any(|c| c.is_control()) {
-        return Err(tr!("Bitte einen Dateinamen innerhalb des Projekts angeben.").into());
+        return Err(tr!("Please enter a file name inside the project.").into());
     }
     for part in s.split('/') {
         if part.is_empty() || part == "." || part == ".." {
-            return Err(tr!("Bitte einen Dateinamen innerhalb des Projekts angeben.").into());
+            return Err(tr!("Please enter a file name inside the project.").into());
         }
         if part.starts_with('.') {
-            return Err(tr!("Versteckte Dateien und Ordner (mit Punkt am Anfang) sind nicht möglich.").into());
+            return Err(tr!("Hidden files and folders (starting with a dot) are not possible.").into());
         }
     }
     if !s.to_lowercase().ends_with(".bib") {
@@ -676,7 +683,7 @@ pub fn clean_rel(input: &str) -> Result<String, String> {
 
 // ---------------------------------------------------------------------------- state on the UI thread
 
-/// The "Aus Zotero synchronisieren" dialog.
+/// The "Sync from Zotero" dialog.
 pub struct CreateDialog {
     pub name: String,
     /// The chosen library and, optionally, collection.
@@ -725,7 +732,7 @@ pub struct RefSync {
     pub key_input: String,
     /// Changes whenever `key_input` is cleared, so the field forgets its undo history too.
     pub key_generation: u32,
-    /// "Schlüssel ersetzen" is open in the settings.
+    /// "Replace key" is open in the settings.
     pub replacing_key: bool,
     pub connecting: bool,
     pub connect_error: Option<String>,
@@ -859,7 +866,7 @@ impl RefSync {
                 self.cleared = false;
             }
             // Kept as "changed here", so the next save tries again.
-            Err(e) => eprintln!("Typisch: {} konnte nicht gespeichert werden: {e}", path.display()),
+            Err(e) => eprintln!("Typisch: {} could not be saved: {e}", path.display()),
         }
     }
 
@@ -910,8 +917,7 @@ impl RefSync {
         // Zotero keys are letters and digits. Anything else (an invisible character copied
         // along) would end up quoted in an error message, i.e. the key shown in clear text.
         if !key.chars().all(|c| c.is_ascii_alphanumeric()) {
-            self.connect_error =
-                Some(tr!("Der Schlüssel enthält ungültige Zeichen. Bitte nur den Schlüssel von zotero.org einfügen.").into());
+            self.connect_error = Some(tr!("The key contains invalid characters. Please paste only the key from zotero.org.").into());
             return;
         }
         self.connect_error = None;
@@ -922,11 +928,11 @@ impl RefSync {
         }) {
             self.connecting = true;
         } else {
-            self.connect_error = Some(tr!("Zotero ist in dieser Sitzung nicht verfügbar.").into());
+            self.connect_error = Some(tr!("Zotero is not available in this session.").into());
         }
     }
 
-    /// Gives up a key check still under way ("Nicht ersetzen"): its answer is ignored.
+    /// Gives up a key check still under way ("Don't replace"): its answer is ignored.
     pub fn cancel_connect(&mut self) {
         self.connect_generation += 1;
         self.connecting = false;
@@ -949,7 +955,7 @@ impl RefSync {
         self.libraries = None;
         self.replacing_key = false;
         self.clear_key_input();
-        self.connect_error = deleted.err().map(|e| tr!("Der Schlüssel konnte nicht gelöscht werden: {e}", e: e));
+        self.connect_error = deleted.err().map(|e| tr!("The key could not be deleted: {e}", e: e));
         self.cleared = true;
         self.save();
     }
@@ -969,11 +975,12 @@ impl RefSync {
     /// Opens the dialog with a file name that is still free.
     pub fn open_dialog(&mut self, root: &Path) {
         self.prune(root);
-        let mut name = "literatur.bib".to_string();
+        let first = tr!("references.bib");
+        let mut name = first.to_string();
         let mut n = 2;
         // `symlink_metadata`: a dangling symlink counts as taken too.
         while root.join(&name).symlink_metadata().is_ok() || self.is_synced(root, &name) {
-            name = format!("literatur-{n}.bib");
+            name = format!("{}-{n}.bib", first.trim_end_matches(".bib"));
             n += 1;
         }
         self.dialog = Some(CreateDialog {
@@ -988,7 +995,7 @@ impl RefSync {
         self.request_libraries();
     }
 
-    /// "Meine Bibliothek › Doktorarbeit › Kapitel 1"
+    /// "My Library › Thesis › Chapter 1"
     pub fn source_label(&self, library: LibraryRef, collection: Option<&str>) -> String {
         let lib = self
             .libraries
@@ -997,7 +1004,7 @@ impl RefSync {
             .and_then(|l| l.iter().find(|t| t.library == library));
         let name = lib.map(|t| t.name.clone()).unwrap_or_else(|| match library {
             LibraryRef::User(_) => my_library().to_string(),
-            LibraryRef::Group(id) => tr!("Gruppe {id}", id: id),
+            LibraryRef::Group(id) => tr!("Group {id}", id: id),
         });
         match collection {
             None => name,
@@ -1021,24 +1028,24 @@ impl RefSync {
         // different folders).
         let rel = folder_spelling(root, &rel, true);
         let Some((library, collection)) = d.choice.clone() else {
-            return Err(tr!("Bitte auswählen, was synchronisiert werden soll.").into());
+            return Err(tr!("Please choose what to sync.").into());
         };
         if self.store.account.is_none() {
             return Err(not_connected().into());
         }
         let path = root.join(&rel);
         if path.symlink_metadata().is_ok() || self.is_synced(root, &rel) {
-            return Err(tr!("„{rel}“ gibt es schon. Bitte einen anderen Namen wählen.", rel: rel));
+            return Err(tr!("“{rel}” already exists. Please choose a different name.", rel: rel));
         }
-        let outside = || tr!("„{rel}“ liegt über einen verknüpften Ordner außerhalb des Projekts.", rel: rel);
+        let outside = || tr!("“{rel}” lies outside the project through a linked folder.", rel: rel);
         if !inside(root, &rel) {
             return Err(outside());
         }
         let source = self.source_label(library, collection.as_deref());
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| tr!("Der Ordner konnte nicht angelegt werden: {e}", e: e))?;
+            std::fs::create_dir_all(dir).map_err(|e| tr!("The folder could not be created: {e}", e: e))?;
         }
-        let placeholder = format!("{}\n{}\n", header(&source), tr!("% Wird gerade synchronisiert …"));
+        let placeholder = format!("{}\n{}\n", header(&source), tr!("% Syncing…"));
         {
             use std::io::Write;
             // `create_new` never writes through something that appeared in the meantime.
@@ -1047,7 +1054,7 @@ impl RefSync {
                 .create_new(true)
                 .open(&path)
                 .and_then(|mut f| f.write_all(placeholder.as_bytes()))
-                .map_err(|e| tr!("Die Datei konnte nicht angelegt werden: {e}", e: e))?;
+                .map_err(|e| tr!("The file could not be created: {e}", e: e))?;
         }
         // Stored as the file list spells it, so the editor recognises it as synced.
         let rel = disk_spelling(root, &rel, true).unwrap_or(rel);
@@ -1201,7 +1208,7 @@ impl RefSync {
                     self.connecting = false;
                     // Stored only now, on this thread, so a disconnect always has the last word.
                     if let Err(e) = if self.keychain { keychain::save(&key) } else { Ok(()) } {
-                        self.connect_error = Some(tr!("Der Schlüssel konnte nicht gespeichert werden: {e}", e: e));
+                        self.connect_error = Some(tr!("The key could not be saved: {e}", e: e));
                         continue;
                     }
                     self.key.set(KeyState::Present(key));
@@ -1263,7 +1270,7 @@ impl RefSync {
                             let written = if same {
                                 Ok(())
                             } else if blocked {
-                                Err(std::io::Error::other(tr!("Der Pfad führt aus dem Projekt hinaus.")))
+                                Err(std::io::Error::other(tr!("The path leads out of the project.")))
                             } else {
                                 write_atomic(&path, &built.text)
                             };
@@ -1280,7 +1287,7 @@ impl RefSync {
                                     }
                                 }
                                 Err(e) => {
-                                    let msg = tr!("Die Datei konnte nicht geschrieben werden: {e}", e: e);
+                                    let msg = tr!("The file could not be written: {e}", e: e);
                                     f.error = Some(msg.clone());
                                     if manual {
                                         events.push(Event::Failed(id.clone(), msg));
@@ -1320,7 +1327,7 @@ impl RefSync {
                 collection: Some("THESIS".into()),
                 subcollections: true,
             },
-            source: format!("{} › Doktorarbeit", my_library()),
+            source: format!("{} › Thesis", my_library()),
             last_sync: Some(now_secs().saturating_sub(4 * 60)),
             version: Some(1),
             entries: 2,
@@ -1334,10 +1341,10 @@ impl RefSync {
     /// The example libraries and collections of the check pictures.
     pub fn demo_libraries(&mut self) {
         let rows = vec![
-            ("THESIS", "Doktorarbeit", None, 42),
-            ("CH1", "Kapitel 1 – Grundlagen", Some("THESIS"), 17),
-            ("CH2", "Kapitel 2 – Methoden", Some("THESIS"), 9),
-            ("READ", "Leseliste", None, 120),
+            ("THESIS", "Thesis", None, 42),
+            ("CH1", "Chapter 1 – Foundations", Some("THESIS"), 17),
+            ("CH2", "Chapter 2 – Methods", Some("THESIS"), 9),
+            ("READ", "Reading list", None, 120),
         ];
         let all: Vec<zotero::Collection> = rows
             .into_iter()
@@ -1357,7 +1364,7 @@ impl RefSync {
             },
             LibraryTree {
                 library: LibraryRef::Group(7),
-                name: "Lehrstuhl Typografie".into(),
+                name: "Typography Group".into(),
                 collections: Vec::new(),
                 error: None,
             },
@@ -1371,7 +1378,7 @@ mod tests {
 
     #[test]
     fn file_names_stay_inside_the_project() {
-        assert_eq!(clean_rel(" literatur "), Ok("literatur.bib".into()));
+        assert_eq!(clean_rel(" references "), Ok("references.bib".into()));
         assert_eq!(clean_rel("refs/zotero.BIB"), Ok("refs/zotero.BIB".into()));
         assert_eq!(clean_rel("refs\\a.bib"), Ok("refs/a.bib".into()));
         for bad in [
@@ -1392,15 +1399,15 @@ mod tests {
 
     #[test]
     fn relative_times_read_naturally() {
-        assert_eq!(ago(1000, 1030), "gerade eben");
-        assert_eq!(ago(1000, 1000 + 61), "vor 1 Minute");
-        assert_eq!(ago(1000, 1000 + 4 * 60 + 5), "vor 4 Minuten");
-        assert_eq!(ago(0, 3600), "vor 1 Stunde");
-        assert_eq!(ago(0, 5 * 3600), "vor 5 Stunden");
-        assert_eq!(ago(0, 86400), "vor 1 Tag");
-        assert_eq!(ago(0, 3 * 86400), "vor 3 Tagen");
+        assert_eq!(ago(1000, 1030), "just now");
+        assert_eq!(ago(1000, 1000 + 61), "1 minute ago");
+        assert_eq!(ago(1000, 1000 + 4 * 60 + 5), "4 minutes ago");
+        assert_eq!(ago(0, 3600), "1 hour ago");
+        assert_eq!(ago(0, 5 * 3600), "5 hours ago");
+        assert_eq!(ago(0, 86400), "1 day ago");
+        assert_eq!(ago(0, 3 * 86400), "3 days ago");
         // A clock that went backwards.
-        assert_eq!(ago(2000, 1000), "gerade eben");
+        assert_eq!(ago(2000, 1000), "just now");
     }
 
     #[test]
@@ -1429,7 +1436,7 @@ mod tests {
 
     #[test]
     fn header_is_a_biblatex_comment() {
-        let h = header("Meine Bibliothek › A\nB");
+        let h = header("My Library › A\nB");
         assert!(h.lines().all(|l| l.starts_with('%')));
         assert!(h.contains("A B"));
     }
@@ -1452,7 +1459,7 @@ mod tests {
         let root = temp_project("create");
         let mut s = RefSync::offline();
         s.open_dialog(&root);
-        assert_eq!(s.dialog.as_ref().unwrap().name, "literatur.bib");
+        assert_eq!(s.dialog.as_ref().unwrap().name, "references.bib");
         s.dialog.as_mut().unwrap().choice = Some((LibraryRef::User(1), None));
         assert_eq!(s.create(&root), Err(not_connected().to_string()));
         s.store.account = Some(Account {
@@ -1460,18 +1467,18 @@ mod tests {
             username: "u".into(),
             display_name: String::new(),
         });
-        assert_eq!(s.create(&root), Ok("literatur.bib".to_string()));
+        assert_eq!(s.create(&root), Ok("references.bib".to_string()));
         assert!(s.dialog.is_none());
-        let text = std::fs::read_to_string(root.join("literatur.bib")).unwrap();
-        assert!(text.starts_with("% Automatisch aus Zotero synchronisiert"));
-        assert!(text.contains("% Quelle: Meine Bibliothek"));
-        assert!(s.is_synced(&root, "literatur.bib"));
+        let text = std::fs::read_to_string(root.join("references.bib")).unwrap();
+        assert!(text.starts_with("% Synced automatically from Zotero"));
+        assert!(text.contains("% Source: My Library"));
+        assert!(s.is_synced(&root, "references.bib"));
         // The next dialog proposes another name, and an existing one is refused.
         s.open_dialog(&root);
-        assert_eq!(s.dialog.as_ref().unwrap().name, "literatur-2.bib");
-        s.dialog.as_mut().unwrap().name = "literatur".into();
+        assert_eq!(s.dialog.as_ref().unwrap().name, "references-2.bib");
+        s.dialog.as_mut().unwrap().name = "references".into();
         s.dialog.as_mut().unwrap().choice = Some((LibraryRef::User(1), None));
-        assert!(s.create(&root).unwrap_err().contains("gibt es schon"));
+        assert!(s.create(&root).unwrap_err().contains("already exists"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -1497,7 +1504,7 @@ mod tests {
         let root = temp_project("dangling");
         let outside = temp_project("dangling-outside");
         // A dangling link with the proposed name, and a linked folder leading elsewhere.
-        std::os::unix::fs::symlink(outside.join("x"), root.join("literatur.bib")).unwrap();
+        std::os::unix::fs::symlink(outside.join("x"), root.join("references.bib")).unwrap();
         std::os::unix::fs::symlink(&outside, root.join("refs")).unwrap();
         let mut s = RefSync::offline();
         s.store.account = Some(Account {
@@ -1506,8 +1513,8 @@ mod tests {
             display_name: String::new(),
         });
         s.open_dialog(&root);
-        assert_eq!(s.dialog.as_ref().unwrap().name, "literatur-2.bib");
-        for name in ["literatur.bib", "refs/a.bib"] {
+        assert_eq!(s.dialog.as_ref().unwrap().name, "references-2.bib");
+        for name in ["references.bib", "refs/a.bib"] {
             let d = s.dialog.as_mut().unwrap();
             d.name = name.into();
             d.choice = Some((LibraryRef::User(1), None));
@@ -1522,10 +1529,10 @@ mod tests {
     fn exact_spelling_is_required() {
         let root = temp_project("case");
         std::fs::create_dir_all(root.join("Refs")).unwrap();
-        std::fs::write(root.join("Refs/Literatur.bib"), "x").unwrap();
-        assert!(exists_exact(&root, "Refs/Literatur.bib"));
-        assert!(!exists_exact(&root, "refs/Literatur.bib"));
-        assert!(!exists_exact(&root, "Refs/literatur.bib"));
+        std::fs::write(root.join("Refs/References.bib"), "x").unwrap();
+        assert!(exists_exact(&root, "Refs/References.bib"));
+        assert!(!exists_exact(&root, "refs/References.bib"));
+        assert!(!exists_exact(&root, "Refs/references.bib"));
         assert!(!exists_exact(&root, "Refs"));
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -1664,12 +1671,12 @@ mod tests {
         });
         s.open_dialog(&root);
         let d = s.dialog.as_mut().unwrap();
-        d.name = "Bücher/literatur.bib".into();
+        d.name = "Bücher/references.bib".into();
         d.choice = Some((LibraryRef::User(1), None));
         let rel = s.create(&root).unwrap();
         // A disk that keeps composed and decomposed names apart must still use the folder
         // that is there, not make a sibling with the typed spelling.
-        assert_eq!(rel, format!("{decomposed}/literatur.bib"), "stored as the file list spells it");
+        assert_eq!(rel, format!("{decomposed}/references.bib"), "stored as the file list spells it");
         s.prune(&root);
         assert!(s.is_synced(&root, &rel));
         let _ = std::fs::remove_dir_all(&root);
@@ -1677,9 +1684,9 @@ mod tests {
 
     #[test]
     fn matching_names_folds_unicode_composition_and_case() {
-        let names = vec!["Bu\u{308}cher".to_string(), "Literatur.bib".to_string()];
+        let names = vec!["Bu\u{308}cher".to_string(), "References.bib".to_string()];
         assert_eq!(matching_name(&names, "Bücher", false).as_deref(), Some("Bu\u{308}cher"));
-        assert_eq!(matching_name(&names, "literatur.BIB", true).as_deref(), Some("Literatur.bib"));
+        assert_eq!(matching_name(&names, "references.BIB", true).as_deref(), Some("References.bib"));
         assert_eq!(matching_name(&names, "anderer", true), None);
     }
 
@@ -1695,11 +1702,11 @@ mod tests {
         });
         s.open_dialog(&root);
         let d = s.dialog.as_mut().unwrap();
-        d.name = "refs/literatur.bib".into();
+        d.name = "refs/references.bib".into();
         d.choice = Some((LibraryRef::User(1), None));
         let rel = s.create(&root).unwrap();
         // On a case-sensitive disk a new folder "refs" was made; else the file is in "Refs".
-        assert!(rel == "Refs/literatur.bib" || rel == "refs/literatur.bib", "{rel}");
+        assert!(rel == "Refs/references.bib" || rel == "refs/references.bib", "{rel}");
         s.prune(&root);
         assert!(s.is_synced(&root, &rel));
         let _ = std::fs::remove_dir_all(&root);
@@ -1900,7 +1907,7 @@ mod tests {
         let root = temp_project("live");
         std::fs::write(
             root.join("main.typ"),
-            "#set page(width: 12cm, height: auto)\n#bibliography(\"literatur.bib\", full: true)\n",
+            "#set page(width: 12cm, height: auto)\n#bibliography(\"references.bib\", full: true)\n",
         )
         .unwrap();
         let mut s = RefSync::offline();
@@ -1918,26 +1925,26 @@ mod tests {
         let rel = s.create(&root).expect("create");
         assert!(s.is_busy(&root, &rel));
 
-        let events = wait_for(&mut s, |s, _| !s.is_busy(&root, "literatur.bib"));
+        let events = wait_for(&mut s, |s, _| !s.is_busy(&root, "references.bib"));
         let f = s.get(&root, &rel).unwrap().clone();
         assert_eq!(f.error, None);
         assert!(events.iter().any(|e| matches!(e, Event::Written((_, r)) if *r == rel)));
         assert!(f.entries > 0 && f.version.is_some() && f.last_sync.is_some());
         let text = std::fs::read_to_string(root.join(&rel)).unwrap();
-        assert!(text.starts_with("% Automatisch aus Zotero synchronisiert"));
+        assert!(text.starts_with("% Synced automatically from Zotero"));
         assert_eq!(biblatex::Bibliography::parse(&text).expect("valid BibLaTeX").len(), f.entries);
         assert_eq!(typst_errors(&root), Vec::<String>::new());
 
         // Nothing changed in Zotero: no new content, but the sync time moves on.
         s.sync_file(&root, &rel, false);
-        let events = wait_for(&mut s, |s, _| !s.is_busy(&root, "literatur.bib"));
+        let events = wait_for(&mut s, |s, _| !s.is_busy(&root, "references.bib"));
         assert!(!events.iter().any(|e| matches!(e, Event::Written(_))));
         assert_eq!(s.get(&root, &rel).unwrap().error, None);
 
         // An edit made outside Typisch is undone by the next sync.
         std::fs::write(root.join(&rel), "kaputt").unwrap();
         s.sync_file(&root, &rel, false);
-        let events = wait_for(&mut s, |s, _| !s.is_busy(&root, "literatur.bib"));
+        let events = wait_for(&mut s, |s, _| !s.is_busy(&root, "references.bib"));
         assert!(events.iter().any(|e| matches!(e, Event::Written(_))));
         assert_eq!(std::fs::read_to_string(root.join(&rel)).unwrap(), text);
 

@@ -28,7 +28,7 @@ pub const KEYS_URL: &str = "https://www.zotero.org/settings/keys";
 /// Objects per request; the Web API sends at most 100.
 const PAGE: usize = 100;
 
-/// A Zotero library: someone's own ("Meine Bibliothek") or a group's.
+/// A Zotero library: someone's own ("My Library") or a group's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(tag = "type", content = "id", rename_all = "lowercase")]
 pub enum LibraryRef {
@@ -47,7 +47,7 @@ impl LibraryRef {
 }
 
 /// What a synced file contains: a whole library, or one collection (optionally with the
-/// collections inside it, as Zotero's own "Sammlung exportieren …" does).
+/// collections inside it, as Zotero's own "Export Collection…" does).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Target {
     pub library: LibraryRef,
@@ -80,15 +80,15 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Forbidden => f.write_str(tr!(
-                "Zotero verweigert den Zugriff. Der API-Schlüssel ist ungültig, wurde widerrufen oder darf diese Bibliothek nicht lesen."
+                "Zotero denies access. The API key is invalid, was revoked or may not read this library."
             )),
             Error::NotFound => f.write_str(tr!(
-                "Die Bibliothek oder Sammlung wurde in Zotero nicht gefunden (gelöscht oder kein Zugriff mehr)."
+                "The library or collection was not found in Zotero (deleted or no longer accessible)."
             )),
-            Error::Busy => f.write_str(tr!("Zotero ist gerade überlastet oder wird gewartet. Später erneut versuchen.")),
-            Error::Status(s) => f.write_str(&tr!("Zotero antwortet mit Fehler {s}.", s: s)),
-            Error::Network(e) => f.write_str(&tr!("Keine Verbindung zu Zotero: {e}", e: e)),
-            Error::Invalid(e) => f.write_str(&tr!("Unerwartete Antwort von Zotero: {e}", e: e)),
+            Error::Busy => f.write_str(tr!("Zotero is currently overloaded or under maintenance. Try again later.")),
+            Error::Status(s) => f.write_str(&tr!("Zotero answers with error {s}.", s: s)),
+            Error::Network(e) => f.write_str(&tr!("Could not connect to Zotero: {e}", e: e)),
+            Error::Invalid(e) => f.write_str(&tr!("Unexpected answer from Zotero: {e}", e: e)),
         }
     }
 }
@@ -154,7 +154,7 @@ impl Transport for Http {
             Err(ureq::Error::Status(_, r)) => r,
             // A header ureq refuses would be quoted in its message: never show it.
             Err(ureq::Error::Transport(t)) if t.kind() == ureq::ErrorKind::BadHeader => {
-                return Err(Error::Invalid(tr!("Ungültige Zeichen in der Anfrage").into()));
+                return Err(Error::Invalid(tr!("Invalid characters in the request").into()));
             }
             Err(ureq::Error::Transport(t)) => return Err(Error::Network(t.to_string())),
         };

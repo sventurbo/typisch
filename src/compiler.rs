@@ -406,14 +406,14 @@ fn guarded<R>(work: impl FnOnce() -> R) -> Result<R, String> {
             .downcast_ref::<&str>()
             .map(|s| s.to_string())
             .or_else(|| panic.downcast_ref::<String>().cloned());
-        text.unwrap_or_else(|| tr!("unbekannter Fehler").into())
+        text.unwrap_or_else(|| tr!("unknown error").into())
     })
 }
 
 /// The answer to a job that panicked, so that the window does not wait for it forever
 /// (the compile spinner, the export message, the package download).
 fn panic_reply(job: &Job) -> Option<Box<dyn FnOnce(String) -> Reply>> {
-    let said = |panic: String| tr!("Interner Compilerfehler: {panic}", panic: panic);
+    let said = |panic: String| tr!("Internal compiler error: {panic}", panic: panic);
     match job {
         Job::Compile { tag, main_rel, .. } => {
             let (tag, file) = (*tag, main_rel.clone());
@@ -427,7 +427,7 @@ fn panic_reply(job: &Job) -> Option<Box<dyn FnOnce(String) -> Reply>> {
                     in_package: false,
                     line: None,
                     col: None,
-                    hints: vec![tr!("Ein Fehler in Typst oder in einem Paket, nicht in deinem Dokument.").into()],
+                    hints: vec![tr!("An error in Typst or in a package, not in your document.").into()],
                 }],
                 outline: Vec::new(),
                 words: 0,
@@ -564,7 +564,7 @@ fn handle(
         }
         Job::ExportPdf { path } => {
             let res = match last_doc.as_ref() {
-                None => Err(tr!("Das Dokument enthält Fehler und kann nicht exportiert werden.").to_string()),
+                None => Err(tr!("The document contains errors and cannot be exported.").to_string()),
                 Some(doc) => match typst_pdf::pdf(doc, &typst_pdf::PdfOptions::default()) {
                     // In one step: a failed export leaves an earlier PDF of that name intact.
                     Ok(bytes) => crate::files::replace_file(&path, &bytes)
@@ -925,24 +925,28 @@ Text und #link(\"https://typst.app\")[ein Link].
     /// Guards dependency updates: a new Typst version must still compile every built-in template.
     #[test]
     fn every_template_compiles() {
+        use crate::i18n::Lang;
         let mut failures = Vec::new();
-        for (i, template) in crate::templates::TEMPLATES.iter().enumerate() {
+        let documents = crate::templates::TEMPLATES
+            .iter()
+            .flat_map(|t| [Lang::En, Lang::De].map(|lang| (format!("{} ({})", t.name, lang.name()), t.document_in(lang))));
+        for (i, (name, source)) in documents.enumerate() {
             let dir = std::env::temp_dir().join(format!("typisch-template-test-{}-{i}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
-            std::fs::write(dir.join("main.typ"), template.source).unwrap();
-            if template.source.contains("beispiel-unterschrift.svg") {
-                std::fs::write(dir.join("beispiel-unterschrift.svg"), crate::templates::SIGNATURE_SVG).unwrap();
+            std::fs::write(dir.join("main.typ"), source).unwrap();
+            if source.contains("signature.svg") {
+                std::fs::write(dir.join("signature.svg"), crate::templates::SIGNATURE_SVG).unwrap();
             }
 
             let main = virtual_id("main.typ");
             let mut world = EditorWorld::new(dir.clone(), main);
-            world.set_overlay(main, template.source);
+            world.set_overlay(main, source);
             match typst::compile::<PagedDocument>(&world).output {
-                Ok(doc) if doc.pages().is_empty() => failures.push(format!("{}: no pages", template.name)),
+                Ok(doc) if doc.pages().is_empty() => failures.push(format!("{}: no pages", name)),
                 Ok(_) => {}
                 Err(errors) => {
                     let messages: Vec<_> = errors.iter().map(|e| e.message.to_string()).collect();
-                    failures.push(format!("{}: {}", template.name, messages.join("; ")));
+                    failures.push(format!("{}: {}", name, messages.join("; ")));
                 }
             }
             let _ = std::fs::remove_dir_all(&dir);

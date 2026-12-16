@@ -60,7 +60,7 @@ pub fn menus() -> Vec<MenuDef> {
             entries: vec![
                 System(SystemItem::About),
                 Separator,
-                Item(tr!("Einstellungen …"), "CmdOrCtrl+Comma", A::Settings),
+                Item(tr!("Settings…"), "CmdOrCtrl+Comma", A::Settings),
                 Separator,
                 System(SystemItem::Services),
                 Separator,
@@ -68,96 +68,96 @@ pub fn menus() -> Vec<MenuDef> {
                 System(SystemItem::HideOthers),
                 System(SystemItem::ShowAll),
                 Separator,
-                Item(tr!("Typisch beenden"), "CmdOrCtrl+Q", A::Quit),
+                Item(tr!("Quit Typisch"), "CmdOrCtrl+Q", A::Quit),
             ],
         });
     }
     let mut file = vec![
-        Item(tr!("Neues Projekt aus Template …"), "CmdOrCtrl+N", A::NewFromTemplate),
-        Item(tr!("Ordner öffnen …"), "CmdOrCtrl+O", A::OpenFolder),
-        Item(tr!("Datei öffnen …"), "CmdOrCtrl+Shift+O", A::OpenFile),
-        Item(tr!("Aus Git-Repository klonen …"), "", A::GitClone),
+        Item(tr!("New Project from Template…"), "CmdOrCtrl+N", A::NewFromTemplate),
+        Item(tr!("Open Folder…"), "CmdOrCtrl+O", A::OpenFolder),
+        Item(tr!("Open File…"), "CmdOrCtrl+Shift+O", A::OpenFile),
+        Item(tr!("Clone from Git Repository…"), "", A::GitClone),
         Recent,
         Separator,
-        Item(if MAC { tr!("Sichern") } else { tr!("Speichern") }, "CmdOrCtrl+S", A::Save),
-        Item(tr!("Als PDF exportieren …"), "CmdOrCtrl+E", A::ExportPdf),
-        Item(tr!("Aus Zotero synchronisieren …"), "", A::SyncFromZotero),
+        Item(
+            if MAC { crate::i18n::tc("Save", "Mac menu") } else { tr!("Save") },
+            "CmdOrCtrl+S",
+            A::Save,
+        ),
+        Item(tr!("Export as PDF…"), "CmdOrCtrl+E", A::ExportPdf),
+        Item(tr!("Sync from Zotero…"), "", A::SyncFromZotero),
         Separator,
-        Item(tr!("Änderungen holen (Pull)"), "", A::GitPull),
-        Item(tr!("Änderungen hochladen (Push) …"), "", A::GitPush),
-        Item(tr!("Auf Stand des Repositorys zurücksetzen …"), "", A::GitReset),
-        Item(tr!("Git-Einstellungen …"), "", A::GitSettings),
+        Item(tr!("Pull Changes"), "", A::GitPull),
+        Item(tr!("Push Changes…"), "", A::GitPush),
+        Item(tr!("Reset to Repository State…"), "", A::GitReset),
+        Item(tr!("Git Settings…"), "", A::GitSettings),
         Separator,
-        Item(tr!("Tab schließen"), "CmdOrCtrl+W", A::CloseTab),
-        Item(tr!("Projekt schließen"), "CmdOrCtrl+Shift+W", A::CloseProject),
+        Item(tr!("Close Tab"), "CmdOrCtrl+W", A::CloseTab),
+        Item(tr!("Close Project"), "CmdOrCtrl+Shift+W", A::CloseProject),
     ];
     if !MAC {
         file.extend([
             Separator,
-            Item(tr!("Einstellungen …"), "CmdOrCtrl+Comma", A::Settings),
+            Item(tr!("Settings…"), "CmdOrCtrl+Comma", A::Settings),
             Separator,
-            Item(tr!("Beenden"), "CmdOrCtrl+Q", A::Quit),
+            Item(tr!("Quit"), "CmdOrCtrl+Q", A::Quit),
         ]);
     }
     out.push(MenuDef {
-        title: if MAC { tr!("Ablage") } else { tr!("Datei") },
+        title: if MAC { crate::i18n::tc("File", "Mac menu") } else { tr!("File") },
         role: Role::Normal,
         entries: file,
     });
     out.push(MenuDef {
-        title: tr!("Bearbeiten"),
+        title: tr!("Edit"),
         role: Role::Normal,
         entries: vec![
-            Item(tr!("Widerrufen"), "CmdOrCtrl+Z", A::Undo),
-            Item(tr!("Wiederholen"), "CmdOrCtrl+Shift+Z", A::Redo),
+            Item(tr!("Undo"), "CmdOrCtrl+Z", A::Undo),
+            Item(tr!("Redo"), "CmdOrCtrl+Shift+Z", A::Redo),
             Separator,
-            Item(tr!("Ausschneiden"), "CmdOrCtrl+X", A::Cut),
-            Item(tr!("Kopieren"), "CmdOrCtrl+C", A::Copy),
-            Item(tr!("Einfügen"), "CmdOrCtrl+V", A::Paste),
-            Item(tr!("Alles auswählen"), "CmdOrCtrl+A", A::SelectAll),
+            Item(tr!("Cut"), "CmdOrCtrl+X", A::Cut),
+            Item(tr!("Copy"), "CmdOrCtrl+C", A::Copy),
+            Item(tr!("Paste"), "CmdOrCtrl+V", A::Paste),
+            Item(tr!("Select All"), "CmdOrCtrl+A", A::SelectAll),
             Separator,
-            Item(tr!("Fett"), "CmdOrCtrl+B", A::Bold),
-            Item(tr!("Kursiv"), "CmdOrCtrl+I", A::Italic),
-            Item(tr!("Unterstrichen"), "CmdOrCtrl+U", A::Underline),
-            Item(tr!("Formel"), "", A::Formula),
+            Item(tr!("Bold"), "CmdOrCtrl+B", A::Bold),
+            Item(tr!("Italic"), "CmdOrCtrl+I", A::Italic),
+            Item(tr!("Underline"), "CmdOrCtrl+U", A::Underline),
+            Item(tr!("Formula"), "", A::Formula),
             Separator,
-            Item(tr!("Vorschläge anzeigen"), "Control+Space", A::Complete),
+            Item(tr!("Show Suggestions"), "Control+Space", A::Complete),
             Separator,
-            Item(tr!("Im Projekt suchen"), "CmdOrCtrl+Shift+F", A::SearchProject),
+            Item(tr!("Search in Project"), "CmdOrCtrl+Shift+F", A::SearchProject),
         ],
     });
     let mut view = vec![
-        Item(tr!("Seitenleiste ein/aus"), "CmdOrCtrl+Alt+S", A::ToggleSidebar),
-        Item(tr!("Vorschau ein/aus"), "CmdOrCtrl+Alt+P", A::TogglePreview),
-        Item(tr!("Probleme anzeigen"), "CmdOrCtrl+Shift+M", A::ShowProblems),
+        Item(tr!("Toggle Sidebar"), "CmdOrCtrl+Alt+S", A::ToggleSidebar),
+        Item(tr!("Toggle Preview"), "CmdOrCtrl+Alt+P", A::TogglePreview),
+        Item(tr!("Show Problems"), "CmdOrCtrl+Shift+M", A::ShowProblems),
         Separator,
-        Item(tr!("Nächster Tab"), "Control+Tab", A::NextTab),
-        Item(tr!("Vorheriger Tab"), "Control+Shift+Tab", A::PrevTab),
+        Item(tr!("Next Tab"), "Control+Tab", A::NextTab),
+        Item(tr!("Previous Tab"), "Control+Shift+Tab", A::PrevTab),
         Separator,
-        Item(tr!("Vorschau vergrößern"), "CmdOrCtrl+Equal", A::PreviewZoomIn),
-        Item(tr!("Vorschau verkleinern"), "CmdOrCtrl+Minus", A::PreviewZoomOut),
-        Item(tr!("Vorschau an Breite anpassen"), "CmdOrCtrl+Digit0", A::PreviewFit),
+        Item(tr!("Zoom Preview In"), "CmdOrCtrl+Equal", A::PreviewZoomIn),
+        Item(tr!("Zoom Preview Out"), "CmdOrCtrl+Minus", A::PreviewZoomOut),
+        Item(tr!("Fit Preview to Width"), "CmdOrCtrl+Digit0", A::PreviewFit),
         Separator,
-        Item(tr!("Oberfläche größer"), "CmdOrCtrl+Shift+Equal", A::UiBigger),
-        Item(tr!("Oberfläche kleiner"), "CmdOrCtrl+Shift+Minus", A::UiSmaller),
-        Item(tr!("Oberfläche normal"), "CmdOrCtrl+Shift+Digit0", A::UiReset),
+        Item(tr!("Larger Interface"), "CmdOrCtrl+Shift+Equal", A::UiBigger),
+        Item(tr!("Smaller Interface"), "CmdOrCtrl+Shift+Minus", A::UiSmaller),
+        Item(tr!("Default Interface Size"), "CmdOrCtrl+Shift+Digit0", A::UiReset),
     ];
-    // macOS adds its own "Vollbildmodus" entry to this menu.
+    // macOS adds its own "Enter Full Screen" entry to this menu.
     if !MAC {
-        view.extend([Separator, Item(tr!("Vollbild"), "F11", A::Fullscreen)]);
+        view.extend([Separator, Item(tr!("Full Screen"), "F11", A::Fullscreen)]);
     }
     out.push(MenuDef {
-        title: if MAC {
-            crate::i18n::tc("Darstellung", "Menü")
-        } else {
-            tr!("Ansicht")
-        },
+        title: if MAC { crate::i18n::tc("View", "Mac menu") } else { tr!("View") },
         role: Role::Normal,
         entries: view,
     });
     if MAC {
         out.push(MenuDef {
-            title: tr!("Fenster"),
+            title: tr!("Window"),
             role: Role::Window,
             entries: vec![
                 System(SystemItem::Minimize),
@@ -167,12 +167,12 @@ pub fn menus() -> Vec<MenuDef> {
             ],
         });
     }
-    let mut help = vec![Item(tr!("Typst-Dokumentation"), "", A::Documentation)];
+    let mut help = vec![Item(tr!("Typst Documentation"), "", A::Documentation)];
     if !MAC {
-        help.extend([Separator, Item(tr!("Über Typisch"), "", A::About)]);
+        help.extend([Separator, Item(tr!("About Typisch"), "", A::About)]);
     }
     out.push(MenuDef {
-        title: tr!("Hilfe"),
+        title: tr!("Help"),
         role: Role::Help,
         entries: help,
     });
@@ -207,7 +207,7 @@ pub fn needs_project(a: MenuAction) -> bool {
     )
 }
 
-/// "CmdOrCtrl+Shift+Equal" → "Strg+Umschalt++", in English "Ctrl+Shift++" (shown next to entries in the window's menu bar).
+/// "CmdOrCtrl+Shift+Equal" → "Ctrl+Shift++", in German "Strg+Umschalt++" (shown next to entries in the window's menu bar).
 pub fn shortcut_text(accel: &str) -> String {
     if accel.is_empty() {
         return String::new();
@@ -219,14 +219,14 @@ pub fn shortcut_text(accel: &str) -> String {
                 if MAC {
                     "⌘"
                 } else {
-                    tr!("Strg")
+                    tr!("Ctrl")
                 }
             }
             "Shift" => {
                 if MAC {
                     "⇧"
                 } else {
-                    tr!("Umschalt")
+                    tr!("Shift")
                 }
             }
             "Alt" => {
@@ -240,7 +240,7 @@ pub fn shortcut_text(accel: &str) -> String {
                 if MAC {
                     "⌃"
                 } else {
-                    tr!("Strg")
+                    tr!("Ctrl")
                 }
             }
             "Tab" => {
@@ -255,7 +255,7 @@ pub fn shortcut_text(accel: &str) -> String {
             "Backslash" => "\\",
             "Comma" => ",",
             "Digit0" => "0",
-            "Space" => "Leertaste",
+            "Space" => tr!("Space"),
             other => other,
         })
         .collect::<Vec<_>>()
@@ -291,9 +291,9 @@ pub fn window_menu_bar(app: &mut App, ui: &mut egui::Ui) {
                                     ui.separator();
                                 }
                                 Entry::Recent => {
-                                    ui.menu_button(tr!("Zuletzt geöffnet"), |ui| {
+                                    ui.menu_button(tr!("Open Recent"), |ui| {
                                         if app.settings.recent.is_empty() {
-                                            ui.add_enabled(false, egui::Button::new(tr!("Keine Projekte")));
+                                            ui.add_enabled(false, egui::Button::new(tr!("No Projects")));
                                         }
                                         for (i, p) in app.settings.recent.iter().enumerate() {
                                             let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
@@ -399,31 +399,31 @@ impl NativeMenu {
                         let _ = sub.append(&PredefinedMenuItem::separator());
                     }
                     Entry::Recent => {
-                        let r = Submenu::new(tr!("Zuletzt geöffnet"), true);
+                        let r = Submenu::new(tr!("Open Recent"), true);
                         let _ = sub.append(&r);
                         recent = Some(r);
                     }
                     Entry::System(kind) => {
                         let item = match kind {
                             SystemItem::About => PredefinedMenuItem::about(
-                                Some(tr!("Über Typisch")),
+                                Some(tr!("About Typisch")),
                                 Some(AboutMetadata {
                                     name: Some("Typisch".into()),
                                     version: Some(crate::app::VERSION.into()),
                                     short_version: Some(crate::app::VERSION.into()),
-                                    comments: Some(tr!("Typst-Editor mit Live-Vorschau (Typst 0.15)").into()),
-                                    copyright: Some(tr!("Veröffentlicht im {date}", date: crate::app::release_date())),
+                                    comments: Some(tr!("Typst editor with live preview (Typst 0.15)").into()),
+                                    copyright: Some(tr!("Released in {date}", date: crate::app::release_date())),
                                     ..Default::default()
                                 }),
                             ),
-                            SystemItem::Services => PredefinedMenuItem::services(Some(tr!("Dienste"))),
-                            SystemItem::Hide => PredefinedMenuItem::hide(Some(tr!("Typisch ausblenden"))),
-                            SystemItem::HideOthers => PredefinedMenuItem::hide_others(Some(tr!("Andere ausblenden"))),
-                            SystemItem::ShowAll => PredefinedMenuItem::show_all(Some(tr!("Alle einblenden"))),
-                            SystemItem::Minimize => PredefinedMenuItem::minimize(Some(tr!("Im Dock ablegen"))),
-                            SystemItem::Zoom => PredefinedMenuItem::maximize(Some(tr!("Zoomen"))),
-                            SystemItem::Fullscreen => PredefinedMenuItem::fullscreen(Some(tr!("Vollbildmodus"))),
-                            SystemItem::BringAllToFront => PredefinedMenuItem::bring_all_to_front(Some(tr!("Alle nach vorne bringen"))),
+                            SystemItem::Services => PredefinedMenuItem::services(Some(tr!("Services"))),
+                            SystemItem::Hide => PredefinedMenuItem::hide(Some(tr!("Hide Typisch"))),
+                            SystemItem::HideOthers => PredefinedMenuItem::hide_others(Some(tr!("Hide Others"))),
+                            SystemItem::ShowAll => PredefinedMenuItem::show_all(Some(tr!("Show All"))),
+                            SystemItem::Minimize => PredefinedMenuItem::minimize(Some(tr!("Minimize"))),
+                            SystemItem::Zoom => PredefinedMenuItem::maximize(Some(tr!("Zoom"))),
+                            SystemItem::Fullscreen => PredefinedMenuItem::fullscreen(Some(tr!("Enter Full Screen"))),
+                            SystemItem::BringAllToFront => PredefinedMenuItem::bring_all_to_front(Some(tr!("Bring All to Front"))),
                         };
                         let _ = sub.append(&item);
                     }
@@ -485,7 +485,7 @@ impl NativeMenu {
                 self.recent_items.push(item);
             }
             if recent.is_empty() {
-                let item = muda::MenuItem::new(tr!("Keine Projekte"), false, None);
+                let item = muda::MenuItem::new(tr!("No Projects"), false, None);
                 let _ = self.recent.append(&item);
                 self.recent_items.push(item);
             }
