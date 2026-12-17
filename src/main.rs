@@ -18,6 +18,7 @@ mod screens;
 mod symbols;
 mod templates;
 mod theme;
+mod wake;
 mod widgets;
 mod zotero;
 

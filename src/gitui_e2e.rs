@@ -201,7 +201,7 @@ impl Harness {
         let ctx = egui::Context::default();
         let mut app = App::for_tests(&ctx);
         // The worker the first job would start, with git kept away from the user's configuration.
-        app.git.worker = Some(GitWorker::spawn_isolated(ctx.clone(), &sb.root));
+        app.git.worker = Some(GitWorker::spawn_isolated(crate::app::waker(&ctx), &sb.root));
         let mut h = Self { ctx, app, sb };
         h.frame();
         h

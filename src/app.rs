@@ -6,9 +6,10 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Color32, FontData, FontDefinitions, FontFamily, FontId, TextStyle};
 
-use crate::compiler::{Compiler, Diag, Job, OutlineItem, PageLink, Reply};
+use crate::compiler::{self, Compiler, Diag, Job, OutlineItem, PageLink, Reply};
 use crate::theme::Settings;
 use crate::tr;
+use crate::wake::Waker;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Screen {
@@ -172,6 +173,16 @@ pub fn shortcut_label(s: &str) -> String {
     }
 }
 
+/// Background threads wake the window: it redraws and reads their replies.
+pub fn waker(ctx: &egui::Context) -> Waker {
+    let ctx = ctx.clone();
+    Waker::new(move || ctx.request_repaint())
+}
+
+fn color_image(image: compiler::Image) -> egui::ColorImage {
+    egui::ColorImage::from_rgba_premultiplied(image.size, &image.rgba)
+}
+
 /// One page of the preview. Pixels are only kept for pages near the visible area.
 pub struct PreviewPage {
     pub size_pt: egui::Vec2,
@@ -301,7 +312,7 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, screenshot: Option<PathBuf>, open: Option<PathBuf>) -> Self {
         install_fonts(&cc.egui_ctx);
         egui_extras_style(&cc.egui_ctx);
-        let compiler = Compiler::spawn(cc.egui_ctx.clone());
+        let compiler = Compiler::spawn(waker(&cc.egui_ctx));
         let settings = if screenshot.is_some() {
             // Screenshots always use the same, fixed look.
             Settings {
@@ -494,7 +505,7 @@ impl App {
         ctx.options_mut(|o| o.zoom_with_keyboard = false);
         Self::with_parts(
             Settings::default(),
-            Compiler::spawn(ctx.clone()),
+            Compiler::spawn(waker(ctx)),
             None,
             crate::refsync::RefSync::offline(),
             None,
@@ -832,7 +843,7 @@ impl App {
                             .map(|p| {
                                 let tex = old.next().and_then(|o| o.tex);
                                 PreviewPage {
-                                    size_pt: p.size_pt,
+                                    size_pt: egui::vec2(p.size_pt.x, p.size_pt.y),
                                     hash: p.hash,
                                     links: p.links,
                                     tex,
@@ -845,6 +856,7 @@ impl App {
                     }
                 }
                 Reply::Rendered { index, hash, scale, image } => {
+                    let image = color_image(image);
                     if let Some(page) = self.pages.get_mut(index)
                         && page.hash == hash
                     {
@@ -870,7 +882,7 @@ impl App {
                 },
                 Reply::Thumbnail { key, image } => {
                     if let Some(img) = image {
-                        let tex = ctx.load_texture(format!("thumb-{key}"), img, egui::TextureOptions::LINEAR);
+                        let tex = ctx.load_texture(format!("thumb-{key}"), color_image(img), egui::TextureOptions::LINEAR);
                         self.thumbs.insert(key, tex);
                     }
                 }

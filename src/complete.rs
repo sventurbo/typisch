@@ -9,7 +9,7 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use eframe::egui;
+use crate::wake::Waker;
 use typst::World;
 use typst::ecow::EcoString;
 use typst::syntax::package::PackageSpec;
@@ -70,7 +70,7 @@ pub struct Item {
 }
 
 /// The completion thread: answers the newest request, drops the ones typing has overtaken.
-pub(crate) fn worker(rx: Receiver<Request>, tx: Sender<Reply>, doc: DocSlot, ctx: egui::Context) {
+pub(crate) fn worker(rx: Receiver<Request>, tx: Sender<Reply>, doc: DocSlot, waker: Waker) {
     let mut world: Option<EditorWorld> = None;
     let mut read_at = Instant::now();
     let mut packages = Packages::default();
@@ -112,7 +112,7 @@ pub(crate) fn worker(rx: Receiver<Request>, tx: Sender<Reply>, doc: DocSlot, ctx
             _ => (req.cursor, Vec::new()),
         };
         let _ = tx.send(Reply::Completions(Response { id: req.id, from, items }));
-        ctx.request_repaint();
+        waker.wake();
     }
 }
 
