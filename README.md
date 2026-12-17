@@ -5,7 +5,7 @@
 <h1 align="center">Typisch</h1>
 
 <p align="center">
-  A fast, native <a href="https://typst.app">Typst</a> editor for macOS.<br>
+  A fast, native <a href="https://typst.app">Typst</a> editor for Linux and macOS.<br>
   Write your document and watch it take shape as you type.
 </p>
 
@@ -29,9 +29,9 @@ Requires Rust 1.95 or newer (`rustup update stable`).
 cargo run --release -- [folder-or-file]
 ```
 
-To build the Mac app, run `sh macos/make-app.sh` and drag `dist/Typisch.app` into your Applications folder. Built this way the app is signed for your own Mac; the script's first lines describe how to make a universal, Developer ID-signed and notarised app for other Macs.
-
 On Linux, [linux/typisch.desktop](linux/typisch.desktop) is a launcher for the application menu: put the `typisch` program on your `PATH`, copy the file to `~/.local/share/applications/` and an icon named `typisch` (`typisch --export-icon typisch.png`) to `~/.local/share/icons/`.
+
+To build the Mac app, run `sh macos/make-app.sh` and drag `dist/Typisch.app` into your Applications folder. Built this way the app is signed for your own Mac; the script's first lines describe how to make a universal, Developer ID-signed and notarised app for other Macs.
 
 ## Git Sync
 
