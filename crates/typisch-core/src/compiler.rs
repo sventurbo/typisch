@@ -56,6 +56,12 @@ pub struct EditorWorld {
     packages: PackageList,
 }
 
+/// The version of the built-in Typst compiler, such as "0.15.1". The desktop app and the
+/// server show it, so a difference between the two is easy to see.
+pub fn typst_version() -> &'static str {
+    typst::utils::version().raw()
+}
+
 /// The id Typst knows the project file `rel` by (a path relative to the project folder).
 pub fn virtual_id(rel: &str) -> FileId {
     let vpath = VirtualPath::new(rel).unwrap_or_else(|_| VirtualPath::new("main.typ").unwrap());
