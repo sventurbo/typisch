@@ -18,7 +18,7 @@
 set -e
 cd "$(dirname "$0")/.."
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
-date="$(sed -n 's/^release-date = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+date="$(sed -n 's/^release-date = "\(.*\)"/\1/p' crates/typisch/Cargo.toml | head -n 1)"
 
 if [ -n "$NOTARY_PROFILE" ] && [ -z "$DEVELOPER_ID" ]; then
   echo "NOTARY_PROFILE braucht auch DEVELOPER_ID: Apple notarisiert nur Apps mit Developer-ID-Signatur." >&2
@@ -32,12 +32,12 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 # --locked: exactly the crate versions in Cargo.lock, as tested by CI.
 if [ -n "$UNIVERSAL" ]; then
   for target in aarch64-apple-darwin x86_64-apple-darwin; do
-    cargo build --release --locked --target "$target"
+    cargo build --release --locked -p typisch --target "$target"
   done
   lipo -create -output "$app/Contents/MacOS/Typisch" \
     target/aarch64-apple-darwin/release/typisch target/x86_64-apple-darwin/release/typisch
 else
-  cargo build --release --locked
+  cargo build --release --locked -p typisch
   cp target/release/typisch "$app/Contents/MacOS/Typisch"
 fi
 

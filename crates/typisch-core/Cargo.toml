@@ -1,0 +1,30 @@
+[package]
+name = "typisch-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "The part of Typisch without a window: Typst compilation, Git sync, files, templates, languages"
+publish = false
+
+[features]
+# Helpers for other crates' tests, such as a git worker that never sees the user's configuration.
+test-support = []
+
+[dependencies]
+typst.workspace = true
+typst-render.workspace = true
+typst-pdf.workspace = true
+typst-kit.workspace = true
+typst-layout.workspace = true
+typst-ide.workspace = true
+comemo.workspace = true
+tiny-skia = "0.12"
+serde.workspace = true
+serde_json.workspace = true
+dirs.workspace = true
+# Package lists for autocompletion.
+ureq.workspace = true
+native-tls.workspace = true
+# The interface language: English or German, following the system by default.
+sys-locale = "0.3"

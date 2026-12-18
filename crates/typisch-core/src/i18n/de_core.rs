@@ -1,15 +1,7 @@
-//! German translations for the language setting, the compiler and the templates.
+//! German translations for the compiler and the templates' names and descriptions.
 
 /// English UI string → German text.
 pub const DE: &[(&str, &str)] = &[
-    ("Appearance", "Darstellung"),
-    ("Language", "Sprache"),
-    ("Like the system", "Wie das System"),
-    (
-        "The language of the interface. “Like the system” follows the language your system is set to.",
-        "Die Sprache der Oberfläche. „Wie das System“ folgt der Sprache, die im System eingestellt ist.",
-    ),
-    ("Light/dark like the system", "Hell/Dunkel wie das System"),
     // Compiler
     ("unknown error", "unbekannter Fehler"),
     ("Internal compiler error: {panic}", "Interner Compilerfehler: {panic}"),

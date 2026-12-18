@@ -377,7 +377,7 @@ impl GitWorker {
     }
 
     /// A worker whose git never sees the user's own configuration (see [`Git::isolated`]).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn spawn_isolated(waker: Waker, home: &Path) -> Self {
         Self::spawn_with(waker, Git::new(home).isolated(home).env)
     }
@@ -946,7 +946,7 @@ impl Git {
     }
 
     /// Keeps git away from the user's own configuration (tests run in parallel, so this is per command).
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     fn isolated(mut self, home: &Path) -> Self {
         for (key, value) in [
             ("HOME", home.to_path_buf()),

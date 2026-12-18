@@ -14,7 +14,6 @@ impl Waker {
     }
 
     /// Wakes no one: the replies wait in their channel.
-    #[cfg_attr(not(test), expect(dead_code, reason = "only tests use it until the code is split into crates"))]
     pub fn none() -> Self {
         Self::new(|| {})
     }
