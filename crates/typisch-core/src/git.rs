@@ -912,6 +912,9 @@ fn exact(path: &str) -> String {
     format!(":(top,literal){path}")
 }
 
+/// Set only by [`Git::isolated`]: git reads no system-wide configuration.
+const ISOLATED: &str = "GIT_CONFIG_NOSYSTEM";
+
 /// The context every git call runs in: the project folder, an optional login and (in tests) extra environment.
 #[derive(Clone)]
 pub struct Git {
@@ -945,18 +948,25 @@ impl Git {
         self
     }
 
-    /// Keeps git away from the user's own configuration (tests run in parallel, so this is per command).
+    /// Keeps git away from the user's own configuration (tests run in parallel, so this is per
+    /// command). Such a git also never asks the running program for a login (see `command`).
     #[cfg(any(test, feature = "test-support"))]
     fn isolated(mut self, home: &Path) -> Self {
         for (key, value) in [
             ("HOME", home.to_path_buf()),
             ("XDG_CONFIG_HOME", home.join(".config")),
             ("GIT_CONFIG_GLOBAL", home.join("gitconfig")),
-            ("GIT_CONFIG_NOSYSTEM", PathBuf::from("1")),
+            (ISOLATED, PathBuf::from("1")),
         ] {
             self.env.push((key.into(), value.into()));
         }
         self
+    }
+
+    /// Whether this git was made by [`Self::isolated`], which the worker passes on as its
+    /// environment: the one setting that the user's own git never gets from Typisch.
+    fn is_isolated(&self) -> bool {
+        self.env.iter().any(|(key, _)| *key == *ISOLATED)
     }
 
     /// The same context for another folder (a fresh clone).
@@ -1107,8 +1117,10 @@ impl Cmd<'_> {
         // the environment (see `offer_login`); local calls get no way to ask at all.
         c.env_remove(ASKPASS_SOCKET);
         if self.url.is_some() {
-            // The test binary must never be started as that helper.
-            let helper = if cfg!(test) {
+            // A test binary must never be started as that helper: not in this crate's tests, and
+            // not in other crates' tests, whose git is isolated (they build this crate without
+            // cfg(test)).
+            let helper = if cfg!(test) || self.git.is_isolated() {
                 OsString::from("false")
             } else {
                 std::env::current_exe().map(OsString::from).unwrap_or_else(|_| "false".into())
@@ -5217,6 +5229,21 @@ u UU N... 100644 100644 100644 100644 aaaa bbbb cccc Konflikt Datei.typ\0\
     }
 
     #[cfg(unix)]
+    /// Other crates' tests build this one without cfg(test): there, an isolated git is what
+    /// keeps the test binary from being started as the askpass helper.
+    #[test]
+    fn an_isolated_git_never_asks_this_program_for_a_login() {
+        let sb = Sandbox::new("askpass-isolated");
+        let git = Git::new(&sb.root).isolated(&sb.root);
+        assert!(git.is_isolated() && !Git::new(&sb.root).is_isolated());
+        let command = git.cmd(&["ls-remote"]).network("https://example.com/repo.git").command();
+        let askpass = command
+            .get_envs()
+            .find(|(key, _)| *key == "GIT_ASKPASS")
+            .and_then(|(_, value)| value);
+        assert_eq!(askpass, Some(OsStr::new("false")));
+    }
+
     #[test]
     fn the_login_is_not_in_the_environment_of_hooks() {
         let (sb, _, a, _) = two_clones("login-env", &[("main.typ", b"1\n")]);
