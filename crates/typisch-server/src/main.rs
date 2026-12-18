@@ -2,12 +2,14 @@
 //! ROADMAP.md). For now it compiles a project folder without a window, the same way the desktop
 //! app does, which also proves that the shared core needs no window code.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::Duration;
 
 use typisch_core::compiler::{self, Compiler, Diag, Image, Job, PageInfo, Reply};
+use typisch_core::files;
 use typisch_core::wake::Waker;
 
 const USAGE: &str = "\
@@ -17,14 +19,19 @@ Usage:
 
 compile   Compiles the project and lists its errors and warnings. --pdf writes the document as a
           PDF, --png writes every page as a PNG (page-1.png, …) at --ppi pixels per inch (144).
-          --main is the file to compile, relative to the folder (main.typ).";
+          --main is the file to compile, relative to the folder (main.typ).
+          Give every run its own --png folder: pages from an earlier run are not removed.
+
+Exit code: 0 compiled, 1 the document has errors, 2 wrong arguments or a file that cannot be
+read or written.";
 
 /// How long one answer from the compiler thread may take.
 const PATIENCE: Duration = Duration::from_secs(300);
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    match args.first().map(String::as_str) {
+    // Not `args`, which panics on a path that is not UTF-8.
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    match args.first().and_then(|a| a.to_str()) {
         Some("--version" | "-V") => {
             println!("{}", version());
             ExitCode::SUCCESS
@@ -39,7 +46,10 @@ fn main() -> ExitCode {
                     eprintln!("{}", describe(diag));
                 }
                 println!("{}", outcome.summary());
-                if outcome.failed() { ExitCode::FAILURE } else { ExitCode::SUCCESS }
+                if let Some(e) = &outcome.export_error {
+                    eprintln!("typisch-server: {e}");
+                }
+                ExitCode::from(outcome.exit_code())
             }
             Err(e) => {
                 eprintln!("typisch-server: {e}");
@@ -68,32 +78,44 @@ struct Options {
 }
 
 impl Options {
-    fn parse(args: &[String]) -> Result<Self, String> {
+    fn parse(args: &[OsString]) -> Result<Self, String> {
         let mut root = None;
         let mut main = "main.typ".to_string();
         let (mut pdf, mut png, mut ppi) = (None, None, 144.0);
         let mut args = args.iter();
         while let Some(arg) = args.next() {
-            let mut value = || args.next().cloned().ok_or_else(|| format!("{arg} needs a value"));
-            match arg.as_str() {
-                "--main" => main = value()?,
-                "--pdf" => pdf = Some(PathBuf::from(value()?)),
-                "--png" => png = Some(PathBuf::from(value()?)),
-                "--ppi" => {
+            let mut value = || args.next().cloned().ok_or_else(|| format!("{} needs a value", arg.display()));
+            match arg.to_str() {
+                Some("--main") => main = value()?.into_string().map_err(|_| "--main needs a UTF-8 path")?,
+                Some("--pdf") => pdf = Some(PathBuf::from(value()?)),
+                Some("--png") => png = Some(PathBuf::from(value()?)),
+                Some("--ppi") => {
                     ppi = value()?
-                        .parse()
-                        .ok()
+                        .to_str()
+                        .and_then(|p| p.parse().ok())
                         .filter(|p: &f32| p.is_finite() && *p > 0.0)
                         .ok_or("--ppi needs a positive number")?
                 }
-                flag if flag.starts_with('-') => return Err(format!("unknown option {flag}")),
-                _ if root.is_some() => return Err(format!("more than one project folder: {arg}")),
+                Some(flag) if flag.starts_with('-') => return Err(format!("unknown option {flag}")),
+                _ if root.is_some() => return Err(format!("more than one project folder: {}", arg.display())),
                 _ => root = Some(PathBuf::from(arg)),
             }
         }
         let root = root.ok_or("no project folder given")?;
+        // By name alone, wherever it lies: the folder may have several names.
+        if png.is_some() && pdf.as_deref().is_some_and(is_page_name) {
+            return Err("--pdf has the name of a page that --png writes".to_string());
+        }
         Ok(Self { root, main, pdf, png, ppi })
     }
+}
+
+/// Whether the file is called like a page that `--png` writes: `page-<number>.png`, in any
+/// case, because some file systems ignore it.
+fn is_page_name(path: &Path) -> bool {
+    let name = path.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+    let number = name.strip_prefix("page-").and_then(|n| n.strip_suffix(".png"));
+    number.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// What a compile brought.
@@ -102,12 +124,19 @@ struct Outcome {
     diags: Vec<Diag>,
     /// None: the document has errors.
     pages: Option<usize>,
+    /// The files that were written, also when a later one failed.
     written: Vec<PathBuf>,
+    /// Why the PDF or the pages could not all be written.
+    export_error: Option<String>,
 }
 
 impl Outcome {
-    fn failed(&self) -> bool {
-        self.pages.is_none()
+    fn exit_code(&self) -> u8 {
+        match (self.pages, &self.export_error) {
+            (_, Some(_)) => 2,
+            (None, None) => 1,
+            (Some(_), None) => 0,
+        }
     }
 
     fn summary(&self) -> String {
@@ -128,9 +157,9 @@ impl Outcome {
 /// what the options ask for.
 fn run(o: &Options) -> Result<Outcome, String> {
     let root = o.root.canonicalize().map_err(|e| format!("{}: {e}", o.root.display()))?;
-    if !root.join(&o.main).is_file() {
-        return Err(format!("{} has no file {}", root.display(), o.main));
-    }
+    let main = compiler::project_file(&root, &o.main).ok_or_else(|| format!("--main {} is not in the project folder", o.main))?;
+    // A main file that cannot be read is no error in the document.
+    std::fs::read(&main).map_err(|e| format!("{}: {e}", main.display()))?;
     let compiler = Compiler::spawn(Waker::none());
     compiler.send(Job::Compile {
         tag: 1,
@@ -148,26 +177,34 @@ fn run(o: &Options) -> Result<Outcome, String> {
             diags,
             pages: None,
             written: Vec::new(),
+            export_error: None,
         });
     };
     let mut written = Vec::new();
+    let export_error = export(&compiler, &pages, o, &mut written).err();
+    Ok(Outcome {
+        diags,
+        pages: Some(pages.len()),
+        written,
+        export_error,
+    })
+}
+
+/// Writes the PDF and the pages the options ask for, and adds each finished file to `written`.
+fn export(compiler: &Compiler, pages: &[PageInfo], o: &Options, written: &mut Vec<PathBuf>) -> Result<(), String> {
     if let Some(path) = &o.pdf {
         compiler.send(Job::ExportPdf { path: path.clone() });
         loop {
-            if let Reply::Exported(res) = receive(&compiler)? {
-                written.push(res?);
+            if let Reply::Exported(res) = receive(compiler)? {
+                written.push(res.map_err(|e| format!("{}: {e}", path.display()))?);
                 break;
             }
         }
     }
     if let Some(dir) = &o.png {
-        written.extend(write_pngs(&compiler, &pages, dir, o.ppi)?);
+        write_pngs(compiler, pages, dir, o.ppi, written)?;
     }
-    Ok(Outcome {
-        diags,
-        pages: Some(pages.len()),
-        written,
-    })
+    Ok(())
 }
 
 fn receive(compiler: &Compiler) -> Result<Reply, String> {
@@ -178,21 +215,31 @@ fn receive(compiler: &Compiler) -> Result<Reply, String> {
 }
 
 /// Renders every page and writes it as `page-<number>.png` into `dir`.
-fn write_pngs(compiler: &Compiler, pages: &[PageInfo], dir: &Path, ppi: f32) -> Result<Vec<PathBuf>, String> {
+fn write_pngs(compiler: &Compiler, pages: &[PageInfo], dir: &Path, ppi: f32, written: &mut Vec<PathBuf>) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let scale = ppi / 72.0;
     let requests = pages.iter().enumerate().map(|(i, p)| (i, p.hash, scale)).collect();
     compiler.send(Job::Render { requests });
-    let mut written = vec![None; pages.len()];
-    // A page that cannot be drawn sends nothing: the wait for it runs out.
-    while written.iter().any(Option::is_none) {
-        if let Reply::Rendered { index, image, .. } = receive(compiler)? {
-            let path = dir.join(format!("page-{}.png", index + 1));
-            to_png(image)?.save(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            written[index] = Some(path);
+    let mut left = pages.len();
+    while left > 0 {
+        match receive(compiler)? {
+            Reply::Rendered { index, image, .. } => {
+                let path = dir.join(format!("page-{}.png", index + 1));
+                let failed = |e: String| format!("{}: {e}", path.display());
+                let mut png = std::io::Cursor::new(Vec::new());
+                to_png(image)
+                    .and_then(|p| p.write_to(&mut png, image::ImageFormat::Png).map_err(|e| e.to_string()))
+                    .map_err(failed)?;
+                // In one step, and never through a link to another file, such as the PDF.
+                files::replace_file(&path, png.get_ref()).map_err(|e| failed(e.to_string()))?;
+                written.push(path);
+                left -= 1;
+            }
+            Reply::RenderFailed { index, error } => return Err(format!("page {} cannot be drawn: {error}", index + 1)),
+            _ => {}
         }
     }
-    Ok(written.into_iter().flatten().collect())
+    Ok(())
 }
 
 /// The compiler's premultiplied pixels as a PNG picture, which stores straight alpha.
@@ -250,7 +297,7 @@ mod tests {
     }
 
     fn options(args: &[&str]) -> Result<Options, String> {
-        Options::parse(&args.iter().map(|a| a.to_string()).collect::<Vec<_>>())
+        Options::parse(&args.iter().map(OsString::from).collect::<Vec<_>>())
     }
 
     #[test]
@@ -294,7 +341,7 @@ mod tests {
         };
         let outcome = run(&o).unwrap();
         assert_eq!(outcome.pages, Some(2));
-        assert!(!outcome.failed());
+        assert_eq!(outcome.exit_code(), 0);
         assert!(std::fs::read(dir.0.join("out.pdf")).unwrap().starts_with(b"%PDF"));
         for n in [1, 2] {
             let png = image::open(dir.0.join(format!("pages/page-{n}.png"))).unwrap();
@@ -316,7 +363,7 @@ mod tests {
             ppi: 144.0,
         };
         let outcome = run(&o).unwrap();
-        assert!(outcome.failed());
+        assert_eq!(outcome.exit_code(), 1);
         let error = outcome.diags.iter().find(|d| d.error).expect("an error");
         assert!(describe(error).starts_with("error: main.typ:1:2: "), "{}", describe(error));
         assert!(!dir.0.join("out.pdf").exists());
@@ -327,6 +374,77 @@ mod tests {
         let dir = Dir::new("missing");
         let o = options(&[dir.0.to_str().unwrap()]).unwrap();
         assert!(run(&o).unwrap_err().contains("main.typ"));
+    }
+
+    #[test]
+    fn a_main_file_outside_the_project_is_refused() {
+        let dir = Dir::new("outside");
+        let project = dir.0.join("project");
+        std::fs::create_dir_all(project.join("chapters")).unwrap();
+        for file in ["other.typ", "project/main.typ", "project/chapters/one.typ"] {
+            std::fs::write(dir.0.join(file), "= Text").unwrap();
+        }
+        let compile = |main: &str| run(&options(&[project.to_str().unwrap(), "--main", main]).unwrap());
+        assert!(compile("../other.typ").is_err());
+        assert!(compile(dir.0.join("other.typ").to_str().unwrap()).is_err());
+        assert_eq!(compile("chapters/one.typ").unwrap().exit_code(), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_main_file_is_no_error_in_the_document() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = Dir::new("unreadable");
+        let main = dir.0.join("main.typ");
+        std::fs::write(&main, "= Text").unwrap();
+        std::fs::set_permissions(&main, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // Root may read anything; the test says nothing then.
+        if std::fs::read(&main).is_ok() {
+            return;
+        }
+        assert!(run(&options(&[dir.0.to_str().unwrap()]).unwrap()).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn paths_need_not_be_utf_8() {
+        use std::os::unix::ffi::OsStringExt;
+        let odd = OsString::from_vec(b"caf\xe9".to_vec());
+        assert_eq!(Options::parse(std::slice::from_ref(&odd)).unwrap().root, PathBuf::from(&odd));
+        assert!(Options::parse(&["a".into(), "--main".into(), odd]).is_err());
+    }
+
+    #[test]
+    fn the_pdf_is_not_replaced_by_a_page() {
+        assert!(options(&["a", "--png", "out", "--pdf", "out/page-1.png"]).is_err());
+        assert!(options(&["a", "--png", "out", "--pdf", "elsewhere/Page-12.PNG"]).is_err());
+        assert!(options(&["a", "--png", "out", "--pdf", "out/page-1.pdf"]).is_ok());
+        assert!(options(&["a", "--pdf", "page-1.png"]).is_ok(), "no pages are written");
+    }
+
+    #[test]
+    fn a_failed_export_keeps_the_warnings_and_names_what_was_written() {
+        let dir = Dir::new("export-fails");
+        // An unknown font is a warning.
+        std::fs::write(dir.0.join("main.typ"), "#set text(font: \"No Such Font\")\nText").unwrap();
+        let mut o = Options {
+            root: dir.0.clone(),
+            main: "main.typ".into(),
+            pdf: Some(dir.0.join("out.pdf")),
+            png: Some(dir.0.join("pages")),
+            // Larger than any picture can be.
+            ppi: 1e20,
+        };
+        let outcome = run(&o).unwrap();
+        assert_eq!(outcome.exit_code(), 2);
+        assert!(outcome.export_error.as_ref().unwrap().contains("page 1"), "{outcome:?}");
+        assert_eq!(outcome.written, [dir.0.join("out.pdf")]);
+        assert!(outcome.diags.iter().any(|d| !d.error), "{outcome:?}");
+
+        o.pdf = Some(dir.0.join("no/such/folder.pdf"));
+        let outcome = run(&o).unwrap();
+        assert_eq!((outcome.exit_code(), outcome.written.len()), (2, 0));
+        assert!(outcome.diags.iter().any(|d| !d.error), "{outcome:?}");
     }
 
     #[test]

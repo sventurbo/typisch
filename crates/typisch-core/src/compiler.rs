@@ -2,7 +2,7 @@
 //! being edited from memory and everything else from disk / package cache.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -66,6 +66,13 @@ pub fn typst_version() -> &'static str {
 pub fn virtual_id(rel: &str) -> FileId {
     let vpath = VirtualPath::new(rel).unwrap_or_else(|_| VirtualPath::new("main.typ").unwrap());
     RootedPath::new(VirtualRoot::Project, vpath).intern()
+}
+
+/// Where Typst reads the project file `rel` of the project in `root`, or None when `rel` leads
+/// out of the project or is no path Typst accepts ([`virtual_id`] then means main.typ). As in
+/// Typst documents, a leading slash stands for the project folder.
+pub fn project_file(root: &Path, rel: &str) -> Option<PathBuf> {
+    VirtualPath::new(rel).ok()?.realize(root).ok()
 }
 
 impl EditorWorld {
@@ -325,6 +332,11 @@ pub enum Reply {
         scale: f32,
         image: Image,
     },
+    /// The page could not be drawn; the other requested pages still are.
+    RenderFailed {
+        index: usize,
+        error: String,
+    },
     Exported(Result<PathBuf, String>),
     Thumbnail {
         key: String,
@@ -438,10 +450,13 @@ fn worker(rx: Receiver<Job>, tx: Sender<Reply>, shared: crate::complete::DocSlot
                             .get(index)
                             .map(|page| pixmap_to_image(&typst_render::render(page, &opts)))
                     });
-                    if let Ok(Some(image)) = drawn {
-                        let _ = tx.send(Reply::Rendered { index, hash, scale, image });
-                        waker.wake();
-                    }
+                    let reply = match drawn {
+                        Ok(Some(image)) => Reply::Rendered { index, hash, scale, image },
+                        Ok(None) => continue,
+                        Err(error) => Reply::RenderFailed { index, error },
+                    };
+                    let _ = tx.send(reply);
+                    waker.wake();
                 }
             }
             other => {
@@ -861,7 +876,6 @@ pub fn file_error_text(e: &FileError) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
 
     use super::*;
 
@@ -931,6 +945,35 @@ Text und #link(\"https://typst.app\")[ein Link].
             .rx
             .recv_timeout(std::time::Duration::from_secs(60))
             .expect("the compiler thread answers")
+    }
+
+    #[test]
+    fn project_files_stay_in_the_project() {
+        let root = Path::new("/project");
+        for (rel, path) in [
+            ("main.typ", "/project/main.typ"),
+            ("chapters/main.typ", "/project/chapters/main.typ"),
+            ("/main.typ", "/project/main.typ"),
+        ] {
+            assert_eq!(project_file(root, rel), Some(PathBuf::from(path)));
+        }
+        assert_eq!(project_file(root, "../other.typ"), None);
+        assert_eq!(project_file(root, "chapters/../../other.typ"), None);
+    }
+
+    #[test]
+    fn a_page_that_cannot_be_drawn_is_reported() {
+        let (compiler, dir) = compiler_for("render-failed", "= Titel");
+        compiler.send(compile(&dir, 1));
+        let Reply::Compiled { pages: Some(pages), .. } = next_reply(&compiler) else {
+            panic!("the document compiles");
+        };
+        // Larger than any picture can be.
+        let requests = vec![(0, pages[0].hash, 1e18), (0, pages[0].hash, 1.0)];
+        compiler.send(Job::Render { requests });
+        assert!(matches!(next_reply(&compiler), Reply::RenderFailed { index: 0, .. }));
+        assert!(matches!(next_reply(&compiler), Reply::Rendered { index: 0, .. }));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
