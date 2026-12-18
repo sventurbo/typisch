@@ -6,7 +6,6 @@ use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use eframe::egui;
 use typst::diag::{FileError, FileResult, Severity};
 use typst::ecow::EcoString;
 use typst::foundations::{Bytes, Datetime, Duration, Selector};
@@ -25,6 +24,7 @@ use typst_kit::packages::SystemPackages;
 use typst_layout::{Page, PagedDocument, PagedIntrospector};
 
 use crate::tr;
+use crate::wake::Waker;
 
 /// Fonts are expensive to discover, so do it once for the whole program.
 pub fn fonts() -> &'static FontStore {
@@ -200,17 +200,79 @@ pub enum LinkTarget {
     Url(String),
 }
 
+/// A point, or a size, in points (from the page's top-left corner, y pointing down).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pt {
+    pub x: f32,
+    pub y: f32,
+}
+
+/// A rectangle in points, from its top-left to its bottom-right corner.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RectPt {
+    pub min: Pt,
+    pub max: Pt,
+}
+
+impl RectPt {
+    /// The smallest rectangle that holds all the points.
+    fn around(points: &[Pt]) -> Self {
+        let mut r = Self {
+            min: Pt {
+                x: f32::INFINITY,
+                y: f32::INFINITY,
+            },
+            max: Pt {
+                x: f32::NEG_INFINITY,
+                y: f32::NEG_INFINITY,
+            },
+        };
+        for p in points {
+            r.min = Pt {
+                x: r.min.x.min(p.x),
+                y: r.min.y.min(p.y),
+            };
+            r.max = Pt {
+                x: r.max.x.max(p.x),
+                y: r.max.y.max(p.y),
+            };
+        }
+        r
+    }
+
+    pub fn size(&self) -> Pt {
+        Pt {
+            x: self.max.x - self.min.x,
+            y: self.max.y - self.min.y,
+        }
+    }
+
+    /// Wider and taller than nothing.
+    #[cfg_attr(not(test), expect(dead_code, reason = "only tests use it until the code is split into crates"))]
+    pub fn is_positive(&self) -> bool {
+        self.min.x < self.max.x && self.min.y < self.max.y
+    }
+}
+
+/// A rendered picture: premultiplied RGBA, four bytes per pixel, row by row from the top.
+#[derive(Clone, Debug)]
+pub struct Image {
+    /// Width and height in pixels.
+    pub size: [usize; 2],
+    pub rgba: Vec<u8>,
+}
+
 /// A clickable link area on a page, in points from the page's top-left corner.
 #[derive(Clone, Debug)]
 pub struct PageLink {
-    pub rect_pt: egui::Rect,
+    pub rect_pt: RectPt,
     pub target: LinkTarget,
 }
 
 /// Size, content fingerprint and links of one laid-out page (pixels are rendered on demand).
 #[derive(Clone, Debug)]
 pub struct PageInfo {
-    pub size_pt: egui::Vec2,
+    pub size_pt: Pt,
     pub hash: u128,
     pub links: Vec<PageLink>,
 }
@@ -255,12 +317,12 @@ pub enum Reply {
         index: usize,
         hash: u128,
         scale: f32,
-        image: egui::ColorImage,
+        image: Image,
     },
     Exported(Result<PathBuf, String>),
     Thumbnail {
         key: String,
-        image: Option<egui::ColorImage>,
+        image: Option<Image>,
     },
     Package(Result<String, String>),
     /// Suggestions for the editor's cursor (see complete.rs).
@@ -274,25 +336,26 @@ pub struct Compiler {
 }
 
 impl Compiler {
-    pub fn spawn(ctx: egui::Context) -> Self {
+    /// `waker` is called whenever a reply is waiting in `rx`.
+    pub fn spawn(waker: Waker) -> Self {
         let (tx, job_rx) = channel::<Job>();
         let (reply_tx, rx) = channel::<Reply>();
         // The last good document, shared with the completion thread (labels for `@`).
         let shared: crate::complete::DocSlot = Arc::new(Mutex::new(None));
         let (complete_tx, complete_rx) = channel();
         {
-            let (reply_tx, ctx, shared) = (reply_tx.clone(), ctx.clone(), shared.clone());
+            let (reply_tx, waker, shared) = (reply_tx.clone(), waker.clone(), shared.clone());
             // Its own thread, so suggestions never wait for a compile to finish.
             std::thread::Builder::new()
                 .name("typst-complete".into())
                 .stack_size(64 * 1024 * 1024)
-                .spawn(move || crate::complete::worker(complete_rx, reply_tx, shared, ctx))
+                .spawn(move || crate::complete::worker(complete_rx, reply_tx, shared, waker))
                 .expect("spawn completion thread");
         }
         std::thread::Builder::new()
             .name("typst".into())
             .stack_size(64 * 1024 * 1024)
-            .spawn(move || worker(job_rx, reply_tx, shared, ctx))
+            .spawn(move || worker(job_rx, reply_tx, shared, waker))
             .expect("spawn compiler thread");
         Self { tx, complete_tx, rx }
     }
@@ -307,7 +370,7 @@ impl Compiler {
     }
 }
 
-fn worker(rx: Receiver<Job>, tx: Sender<Reply>, shared: crate::complete::DocSlot, ctx: egui::Context) {
+fn worker(rx: Receiver<Job>, tx: Sender<Reply>, shared: crate::complete::DocSlot, waker: Waker) {
     let mut world: Option<EditorWorld> = None;
     let mut last_doc: Option<Arc<PagedDocument>> = None;
     let mut hashes: Vec<u128> = Vec::new();
@@ -371,7 +434,7 @@ fn worker(rx: Receiver<Job>, tx: Sender<Reply>, shared: crate::complete::DocSlot
                     });
                     if let Ok(Some(image)) = drawn {
                         let _ = tx.send(Reply::Rendered { index, hash, scale, image });
-                        ctx.request_repaint();
+                        waker.wake();
                     }
                 }
             }
@@ -393,7 +456,7 @@ fn worker(rx: Receiver<Job>, tx: Sender<Reply>, shared: crate::complete::DocSlot
                 }
             }
         }
-        ctx.request_repaint();
+        waker.wake();
     }
 }
 
@@ -530,7 +593,10 @@ fn handle(
                         .map(|page| {
                             let size = page.frame.size();
                             PageInfo {
-                                size_pt: egui::vec2(size.x.to_pt() as f32, size.y.to_pt() as f32),
+                                size_pt: Pt {
+                                    x: size.x.to_pt() as f32,
+                                    y: size.y.to_pt() as f32,
+                                },
                                 hash: typst::utils::hash128(page),
                                 links: links_of(page, intro),
                             }
@@ -608,10 +674,12 @@ fn handle(
     }
 }
 
-fn pixmap_to_image(pix: &tiny_skia::Pixmap) -> egui::ColorImage {
-    let size = [pix.width() as usize, pix.height() as usize];
+fn pixmap_to_image(pix: &tiny_skia::Pixmap) -> Image {
     // tiny-skia stores premultiplied RGBA.
-    egui::ColorImage::from_rgba_premultiplied(size, pix.data())
+    Image {
+        size: [pix.width() as usize, pix.height() as usize],
+        rgba: pix.data().to_vec(),
+    }
 }
 
 fn count_words(frame: &Frame) -> usize {
@@ -686,8 +754,11 @@ impl Affine {
         }
     }
 
-    fn apply(self, x: f32, y: f32) -> egui::Pos2 {
-        egui::pos2(self.sx * x + self.kx * y + self.tx, self.ky * x + self.sy * y + self.ty)
+    fn apply(self, x: f32, y: f32) -> Pt {
+        Pt {
+            x: self.sx * x + self.kx * y + self.tx,
+            y: self.ky * x + self.sy * y + self.ty,
+        }
     }
 
     fn from_transform(t: &typst::layout::Transform) -> Self {
@@ -731,7 +802,7 @@ fn collect_links(frame: &Frame, ts: Affine, intro: &PagedIntrospector, out: &mut
                 let h = size.y.to_pt() as f32;
                 let corners = [ts.apply(0.0, 0.0), ts.apply(w, 0.0), ts.apply(0.0, h), ts.apply(w, h)];
                 out.push(PageLink {
-                    rect_pt: egui::Rect::from_points(&corners),
+                    rect_pt: RectPt::around(&corners),
                     target,
                 });
             }
@@ -837,7 +908,7 @@ Text und #link(\"https://typst.app\")[ein Link].
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("main.typ"), source).unwrap();
-        (Compiler::spawn(egui::Context::default()), dir)
+        (Compiler::spawn(Waker::none()), dir)
     }
 
     fn compile(root: &Path, tag: u64) -> Job {

@@ -7,8 +7,6 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::SystemTime;
 
-use crate::app::OpenDoc;
-
 // ---------------------------------------------------------------------------
 // Replacing a file in one step.
 
@@ -159,37 +157,44 @@ pub enum SaveError {
     Io(io::Error),
 }
 
-/// Writes a document with unsaved changes to its file under `root`; Ok(true) when it wrote.
-/// Unless `overwrite` is set, a file that another program changed or removed since the editor
-/// read it is left alone and reported. `saved` only ever becomes the text that is on disk.
-pub fn save_doc(root: &Path, doc: &mut OpenDoc, overwrite: bool) -> Result<bool, SaveError> {
-    if doc.text == doc.saved {
+/// Writes `text`, an open document's text, to its file `rel` under `root` when it differs from
+/// `saved`, the text last read from or written to that file; Ok(true) when it wrote. `disk` is
+/// the file's stamp from then. Unless `overwrite` is set, a file that another program changed
+/// or removed since is left alone and reported. `saved` only ever becomes the text on disk.
+pub fn save_doc(
+    root: &Path,
+    rel: &str,
+    text: &str,
+    saved: &mut String,
+    disk: &mut Option<Stamp>,
+    overwrite: bool,
+) -> Result<bool, SaveError> {
+    if text == saved {
         return Ok(false);
     }
-    let path = root.join(&doc.rel);
+    let path = root.join(rel);
     if overwrite {
         // The file's folder may be gone along with it.
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-    } else if let Some(conflict) = changed_outside(&path, doc) {
+    } else if let Some(conflict) = changed_outside(&path, saved, *disk) {
         return Err(SaveError::Conflict(conflict));
     }
-    replace_file(&path, doc.text.as_bytes()).map_err(SaveError::Io)?;
-    doc.saved.clone_from(&doc.text);
-    doc.edited_at = None;
-    doc.disk = Stamp::of(&path).ok();
+    replace_file(&path, text.as_bytes()).map_err(SaveError::Io)?;
+    text.clone_into(saved);
+    *disk = Stamp::of(&path).ok();
     Ok(true)
 }
 
 /// Whether the file is no longer what the editor last read or wrote. A different time stamp
 /// alone is no conflict (git and sync tools rewrite files with the same content): then the
 /// content decides.
-fn changed_outside(path: &Path, doc: &OpenDoc) -> Option<Conflict> {
+fn changed_outside(path: &Path, saved: &str, disk: Option<Stamp>) -> Option<Conflict> {
     match Stamp::of(path) {
-        Ok(now) if Some(now) == doc.disk => None,
+        Ok(now) if Some(now) == disk => None,
         Ok(_) => match std::fs::read(path) {
-            Ok(bytes) if bytes == doc.saved.as_bytes() => None,
+            Ok(bytes) if bytes == saved.as_bytes() => None,
             Ok(_) => Some(Conflict::Changed),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Some(Conflict::Deleted),
             // Unreadable: the write that follows reports what is wrong.
@@ -236,10 +241,28 @@ mod tests {
         }
     }
 
+    /// An open document, as far as saving goes.
+    struct Doc {
+        rel: String,
+        text: String,
+        saved: String,
+        disk: Option<Stamp>,
+    }
+
     /// A document as the editor holds it right after opening `rel`.
-    fn opened(dir: &Dir, rel: &str) -> OpenDoc {
+    fn opened(dir: &Dir, rel: &str) -> Doc {
         let path = dir.0.join(rel);
-        OpenDoc::new(rel, std::fs::read_to_string(&path).unwrap(), Stamp::of(&path).ok())
+        let text = std::fs::read_to_string(&path).unwrap();
+        Doc {
+            rel: rel.to_string(),
+            saved: text.clone(),
+            text,
+            disk: Stamp::of(&path).ok(),
+        }
+    }
+
+    fn save_doc(root: &Path, doc: &mut Doc, overwrite: bool) -> Result<bool, SaveError> {
+        super::save_doc(root, &doc.rel, &doc.text, &mut doc.saved, &mut doc.disk, overwrite)
     }
 
     /// Changes a file the way another program would, and makes sure its time stamp differs
@@ -362,10 +385,9 @@ mod tests {
         let mut doc = opened(&dir, "main.typ");
         assert!(matches!(save_doc(&dir.0, &mut doc, false), Ok(false)), "nothing to save");
         doc.text = "neu".into();
-        doc.edited_at = Some(std::time::Instant::now());
         assert!(matches!(save_doc(&dir.0, &mut doc, false), Ok(true)));
         assert_eq!(std::fs::read_to_string(dir.0.join("main.typ")).unwrap(), "neu");
-        assert_eq!((doc.saved.as_str(), doc.edited_at), ("neu", None));
+        assert_eq!(doc.saved, "neu");
         // Its own write is not mistaken for someone else's.
         doc.text = "neuer".into();
         assert!(matches!(save_doc(&dir.0, &mut doc, false), Ok(true)));

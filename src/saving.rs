@@ -87,8 +87,11 @@ impl App {
         if !overwrite && self.save_conflict.as_ref().is_some_and(|c| c.rel == rel) {
             return false;
         }
-        match save_doc(&project.root, doc, overwrite) {
-            Ok(_) => {
+        match save_doc(&project.root, &doc.rel, &doc.text, &mut doc.saved, &mut doc.disk, overwrite) {
+            Ok(wrote) => {
+                if wrote {
+                    doc.edited_at = None;
+                }
                 self.git.file_saved();
                 true
             }

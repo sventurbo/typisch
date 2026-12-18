@@ -17,7 +17,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use eframe::egui;
+use crate::wake::Waker;
 
 use crate::tr;
 
@@ -371,23 +371,24 @@ pub struct GitWorker {
 }
 
 impl GitWorker {
-    pub fn spawn(ctx: egui::Context) -> Self {
-        Self::spawn_with(ctx, Vec::new())
+    /// `waker` is called whenever a reply is waiting in `rx`.
+    pub fn spawn(waker: Waker) -> Self {
+        Self::spawn_with(waker, Vec::new())
     }
 
     /// A worker whose git never sees the user's own configuration (see [`Git::isolated`]).
     #[cfg(test)]
-    pub fn spawn_isolated(ctx: egui::Context, home: &Path) -> Self {
-        Self::spawn_with(ctx, Git::new(home).isolated(home).env)
+    pub fn spawn_isolated(waker: Waker, home: &Path) -> Self {
+        Self::spawn_with(waker, Git::new(home).isolated(home).env)
     }
 
     /// `env` is added to every git call of this worker.
-    fn spawn_with(ctx: egui::Context, env: Vec<(OsString, OsString)>) -> Self {
+    fn spawn_with(waker: Waker, env: Vec<(OsString, OsString)>) -> Self {
         let (tx, jobs) = channel::<Job>();
         let (replies, rx) = channel::<Reply>();
         std::thread::Builder::new()
             .name("git".into())
-            .spawn(move || worker(jobs, replies, ctx, env))
+            .spawn(move || worker(jobs, replies, waker, env))
             .expect("spawn git thread");
         Self { tx, rx }
     }
@@ -397,7 +398,7 @@ impl GitWorker {
     }
 }
 
-fn worker(jobs: Receiver<Job>, replies: Sender<Reply>, ctx: egui::Context, env: Vec<(OsString, OsString)>) {
+fn worker(jobs: Receiver<Job>, replies: Sender<Reply>, waker: Waker, env: Vec<(OsString, OsString)>) {
     let mut queue: VecDeque<Job> = VecDeque::new();
     // Checked before the first job. A failure is retried only when the user starts something
     // again: on macOS a missing git is a shim that opens an installer, and background jobs must
@@ -428,7 +429,7 @@ fn worker(jobs: Receiver<Job>, replies: Sender<Reply>, ctx: egui::Context, env: 
                 return;
             }
         }
-        ctx.request_repaint();
+        waker.wake();
     }
 }
 

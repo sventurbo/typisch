@@ -244,7 +244,7 @@ impl GitUi {
     /// configuration, in place of the one the first job would start.
     #[cfg(test)]
     pub(crate) fn isolate(&mut self, ctx: &egui::Context, home: &Path) {
-        self.worker = Some(GitWorker::spawn_isolated(ctx.clone(), home));
+        self.worker = Some(GitWorker::spawn_isolated(crate::app::waker(ctx), home));
     }
 
     /// A file of the project was written: read the status again shortly (the folder may also
@@ -295,7 +295,9 @@ impl GitUi {
             return false;
         }
         let Some(ctx) = &self.ctx else { return false };
-        self.worker.get_or_insert_with(|| GitWorker::spawn(ctx.clone())).send(job);
+        self.worker
+            .get_or_insert_with(|| GitWorker::spawn(crate::app::waker(ctx)))
+            .send(job);
         true
     }
 

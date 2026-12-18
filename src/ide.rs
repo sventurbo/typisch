@@ -1669,6 +1669,11 @@ fn preview_spot_at(tops: &[f32], y: f32, zoom: f32) -> (usize, f32) {
     (i + 1, (y - top) / zoom)
 }
 
+/// A point or size from the compiler, in points, as an egui vector.
+fn pt_vec(p: crate::compiler::Pt) -> egui::Vec2 {
+    vec2(p.x, p.y)
+}
+
 fn preview_pane(app: &mut App, ui: &mut Ui) {
     let full = ui.max_rect();
     ui.painter().rect_filled(full, 0.0, pal().preview_bg);
@@ -1726,8 +1731,8 @@ fn preview_pane(app: &mut App, ui: &mut Ui) {
                             }
                         }
                         for (link_index, link) in p.links.iter().enumerate() {
-                            let lr =
-                                Rect::from_min_size(r.min + link.rect_pt.min.to_vec2() * zoom, link.rect_pt.size() * zoom).intersect(r);
+                            let lr = Rect::from_min_size(r.min + pt_vec(link.rect_pt.min) * zoom, pt_vec(link.rect_pt.size()) * zoom)
+                                .intersect(r);
                             if !lr.is_positive() || !lr.intersects(view) {
                                 continue;
                             }
