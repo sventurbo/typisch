@@ -1,9 +1,5 @@
 mod app;
-mod compiler;
-mod complete;
 mod complete_ui;
-mod files;
-mod git;
 mod gitui;
 mod highlight;
 mod i18n;
@@ -16,11 +12,12 @@ mod refsync_ui;
 mod saving;
 mod screens;
 mod symbols;
-mod templates;
 mod theme;
-mod wake;
 mod widgets;
 mod zotero;
+
+// The shared core, reachable as `crate::compiler` and so on like the app's own modules.
+use typisch_core::{compiler, complete, files, git, templates, wake};
 
 use eframe::egui;
 use std::path::PathBuf;

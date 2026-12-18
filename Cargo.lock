@@ -4184,7 +4184,6 @@ dependencies = [
  "arboard",
  "biblatex",
  "codex",
- "comemo",
  "dirs 7.0.0",
  "eframe",
  "image",
@@ -4197,16 +4196,31 @@ dependencies = [
  "security-framework",
  "serde",
  "serde_json",
+ "typisch-core",
+ "typst",
+ "typst-assets",
+ "typst-layout",
+ "unicode-normalization",
+ "ureq",
+]
+
+[[package]]
+name = "typisch-core"
+version = "0.1.0"
+dependencies = [
+ "comemo",
+ "dirs 7.0.0",
+ "native-tls",
+ "serde",
+ "serde_json",
  "sys-locale",
  "tiny-skia",
  "typst",
- "typst-assets",
  "typst-ide",
  "typst-kit",
  "typst-layout",
  "typst-pdf",
  "typst-render",
- "unicode-normalization",
  "ureq",
 ]
 

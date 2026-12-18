@@ -457,13 +457,13 @@ impl NativeMenu {
             recent_items: Vec::new(),
             recent_shown: vec![std::path::PathBuf::from("\u{0}")],
             enabled_for_project: None,
-            lang: crate::i18n::lang(),
+            lang: typisch_core::i18n::lang(),
         })
     }
 
     /// Whether the interface language changed since the menu was built.
     pub fn outdated(&self) -> bool {
-        self.lang != crate::i18n::lang()
+        self.lang != typisch_core::i18n::lang()
     }
 
     /// Keeps the menu up to date and returns what was chosen since the last frame.

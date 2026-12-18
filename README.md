@@ -26,7 +26,7 @@
 Requires Rust 1.95 or newer (`rustup update stable`).
 
 ```sh
-cargo run --release -- [folder-or-file]
+cargo run --release -p typisch -- [folder-or-file]
 ```
 
 On Linux, [linux/typisch.desktop](linux/typisch.desktop) is a launcher for the application menu: put the `typisch` program on your `PATH`, copy the file to `~/.local/share/applications/` and an icon named `typisch` (`typisch --export-icon typisch.png`) to `~/.local/share/icons/`.
@@ -56,6 +56,13 @@ Git Sync needs `git` 2.28 or newer. On macOS it comes with the Xcode Command Lin
 | `--screenshot <image.png>` | Render the window to an image (for testing) |
 
 </details>
+
+## Code layout
+
+The code is a Cargo workspace of crates in [crates](crates):
+
+- [typisch-core](crates/typisch-core) – everything without a window: Typst compilation, Git Sync, saving files, templates and the interface languages.
+- [typisch](crates/typisch) – the desktop app, built on the core.
 
 ## Continuous integration
 

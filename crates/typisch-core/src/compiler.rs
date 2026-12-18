@@ -56,7 +56,8 @@ pub struct EditorWorld {
     packages: PackageList,
 }
 
-pub(crate) fn virtual_id(rel: &str) -> FileId {
+/// The id Typst knows the project file `rel` by (a path relative to the project folder).
+pub fn virtual_id(rel: &str) -> FileId {
     let vpath = VirtualPath::new(rel).unwrap_or_else(|_| VirtualPath::new("main.typ").unwrap());
     RootedPath::new(VirtualRoot::Project, vpath).intern()
 }
@@ -248,7 +249,6 @@ impl RectPt {
     }
 
     /// Wider and taller than nothing.
-    #[cfg_attr(not(test), expect(dead_code, reason = "only tests use it until the code is split into crates"))]
     pub fn is_positive(&self) -> bool {
         self.min.x < self.max.x && self.min.y < self.max.y
     }
@@ -862,7 +862,7 @@ mod tests {
     /// `comemo::evict` only clears Typst's cache when both use the same version of comemo.
     #[test]
     fn comemo_is_the_one_typst_uses() {
-        let lock = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.lock")).unwrap();
+        let lock = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.lock")).unwrap();
         assert_eq!(lock.lines().filter(|l| *l == "name = \"comemo\"").count(), 1);
     }
 

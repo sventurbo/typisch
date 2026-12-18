@@ -11,5 +11,5 @@ Terminal=false
 Categories=Office;WordProcessor;Publishing;
 MimeType=text/x-typst;
 StartupNotify=true
-# The window's app id (set in src/main.rs), so docks group the window with this launcher.
+# The window's app id (set in crates/typisch/src/main.rs), so docks group the window with this launcher.
 StartupWMClass=typisch

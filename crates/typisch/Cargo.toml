@@ -1,0 +1,51 @@
+[package]
+name = "typisch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Typst editor with live preview"
+publish = false
+
+# Shown next to the version number (start screen, "About Typisch", Mac app info).
+[package.metadata.typisch]
+release-date = "November 2026"
+
+[dependencies]
+typisch-core.workspace = true
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+rfd = "0.18"
+typst.workspace = true
+typst-layout.workspace = true
+typst-assets.workspace = true
+codex = "0.3"
+serde.workspace = true
+serde_json.workspace = true
+dirs.workspace = true
+arboard = { version = "3", default-features = false }
+# Zotero reference sync: HTTPS requests with the system's TLS, like typst-kit's package downloads.
+ureq.workspace = true
+native-tls.workspace = true
+# Finder writes names in decomposed Unicode, typed names are composed: compare both ways.
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+typisch-core = { workspace = true, features = ["test-support"] }
+# Checks that synced .bib files parse the way Typst reads them.
+biblatex = "0.12"
+
+# Native menu bar on macOS (the system bar at the top of the screen).
+[target.'cfg(target_os = "macos")'.dependencies]
+muda = { version = "0.22", default-features = false }
+# To open pop-up menus in the window that was clicked (open_popup in menu.rs).
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSWindow", "NSView", "NSMenu", "NSMenuItem"] }
+# The Zotero API key is kept in the Keychain.
+security-framework = "3"
+
+# Linux only pulls in its window-system support there.
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }

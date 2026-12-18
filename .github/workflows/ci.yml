@@ -12,7 +12,7 @@ name: CI
 on:
   push:
     branches: [master]
-    paths: [Cargo.toml, Cargo.lock, rust-toolchain.toml, .github/workflows/ci.yml]
+    paths: [Cargo.toml, crates/*/Cargo.toml, Cargo.lock, rust-toolchain.toml, .github/workflows/ci.yml]
   pull_request:
   schedule:
     - cron: "0 4 * * 1" # Mondays, 04:00 UTC: newest Rust and crates
@@ -51,12 +51,12 @@ jobs:
             git diff --name-only --no-renames HEAD^1 HEAD > /tmp/changed
             cat /tmp/changed
             changed() { grep -qE "$1" /tmp/changed; }
-            changed '^(Cargo\.(toml|lock)|deny\.toml|rust-toolchain\.toml|\.github/workflows/ci\.yml)$' || dependencies=false
+            changed '^((crates/[^/]+/)?Cargo\.toml|Cargo\.lock|deny\.toml|rust-toolchain\.toml|\.github/workflows/ci\.yml)$' || dependencies=false
             # Everything but documentation and settings of GitHub and CodeRabbit.
             grep -qvE '^(.*\.md|LICENSE|\.coderabbit\.yaml|\.github/(ISSUE_TEMPLATE/.*|dependabot\.yml|workflows/ci-follow-up\.yml))$' /tmp/changed || rust=false
             # macOS: its own folder, the dependencies, and files with code for it.
             if [ $dependencies = false ] && ! changed '^macos/' &&
-              ! git grep -lF 'target_os = "macos"' HEAD^1 HEAD -- src | cut -d: -f2 | grep -qxFf /tmp/changed; then
+              ! git grep -lF 'target_os = "macos"' HEAD^1 HEAD -- crates | cut -d: -f2 | grep -qxFf /tmp/changed; then
               macos=false
             fi
           fi
