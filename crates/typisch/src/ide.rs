@@ -1073,7 +1073,6 @@ fn tab_bar(app: &mut App, ui: &mut Ui, editor_bg: Color32) {
                         let at = resp.interact_pointer_pos().unwrap_or(r.left_bottom());
                         open_popup(ui.ctx(), "tab-menu", rel.clone(), items, at);
                     }
-                    // Drag a tab sideways to move it.
                     if resp.dragged()
                         && let Some(p) = resp.interact_pointer_pos()
                         && i > 0
@@ -1443,7 +1442,6 @@ fn editor_pane(app: &mut App, ui: &mut Ui) {
                     ui.ctx().memory_mut(|m| m.request_focus(id));
                     ui.ctx().request_repaint();
                 }
-                // Auto-close brackets.
                 if changed
                     && app.settings.auto_close != crate::theme::AutoClose::Never
                     && let (Some(t), Some(r)) = (typed.as_deref(), out.cursor_range)
@@ -1826,7 +1824,6 @@ fn preview_pane(app: &mut App, ui: &mut Ui) {
             .text(body.center(), Align2::CENTER_CENTER, msg, FontId::proportional(14.0), pal().dim);
     }
 
-    // Ripple on click.
     if let Some(p) = clicked_at
         && app.settings.ripple
     {
