@@ -21,9 +21,11 @@ compile   Compiles the project and lists its errors and warnings. --pdf writes t
           PDF, --png writes every page as a PNG (page-1.png, …) at --ppi pixels per inch (144).
           --main is the file to compile, relative to the folder (main.typ).
           Give every run its own --png folder: pages from an earlier run are not removed.
+          Existing files of the same name are replaced, even write-protected ones; a link is
+          replaced, not followed. Write only into folders that nobody untrusted can change.
 
-Exit code: 0 compiled, 1 the document has errors, 2 wrong arguments or a file that cannot be
-read or written.";
+Exit code: 0 compiled, 1 the document has errors, such as an included file that cannot be read,
+2 wrong arguments, a main file that cannot be read or an export that failed.";
 
 /// How long one answer from the compiler thread may take.
 const PATIENCE: Duration = Duration::from_secs(300);
