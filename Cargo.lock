@@ -4225,6 +4225,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "typisch-server"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "typisch-core",
+]
+
+[[package]]
 name = "typst"
 version = "0.15.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

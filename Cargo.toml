@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/typisch-core", "crates/typisch"]
+members = ["crates/typisch-core", "crates/typisch", "crates/typisch-server"]
 resolver = "3"
 
 [workspace.package]
@@ -31,6 +31,7 @@ dirs = "7"
 # HTTPS requests with the system's TLS, like typst-kit's package downloads.
 ureq = { version = "2.12", default-features = false, features = ["native-tls", "gzip", "json", "proxy-from-env"] }
 native-tls = "0.2"
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [profile.release]
 opt-level = 3

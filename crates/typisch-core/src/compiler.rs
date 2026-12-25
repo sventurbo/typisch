@@ -2,7 +2,7 @@
 //! being edited from memory and everything else from disk / package cache.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -56,10 +56,28 @@ pub struct EditorWorld {
     packages: PackageList,
 }
 
+/// The version of the built-in Typst compiler, such as "0.15.1". The desktop app and the
+/// server show it, so a difference between the two is easy to see.
+pub fn typst_version() -> &'static str {
+    typst::utils::version().raw()
+}
+
 /// The id Typst knows the project file `rel` by (a path relative to the project folder).
 pub fn virtual_id(rel: &str) -> FileId {
     let vpath = VirtualPath::new(rel).unwrap_or_else(|_| VirtualPath::new("main.typ").unwrap());
     RootedPath::new(VirtualRoot::Project, vpath).intern()
+}
+
+/// Where Typst reads the project file `rel` of the project in `root`, or None when `rel` leads
+/// out of the project, also through a symlink, or is no path Typst accepts ([`virtual_id`] then
+/// means main.typ). As in Typst documents, a leading slash stands for the project folder.
+pub fn project_file(root: &Path, rel: &str) -> Option<PathBuf> {
+    let path = VirtualPath::new(rel).ok()?.realize(root).ok()?;
+    match (root.canonicalize(), path.canonicalize()) {
+        (Ok(root), Ok(target)) if !target.starts_with(&root) => None,
+        // A file that is missing or out of reach leads nowhere; reading it says what is wrong.
+        _ => Some(path),
+    }
 }
 
 impl EditorWorld {
@@ -290,6 +308,10 @@ pub enum Job {
     },
     ExportPdf {
         path: PathBuf,
+        /// Save as a user's own file ([`crate::files::replace_file`]): a symlink at `path` stays
+        /// and the file it points to is replaced. Otherwise `path` itself is replaced, always in
+        /// one step ([`crate::files::atomic_write`]).
+        follow_link: bool,
     },
     /// Render the first page of a standalone source (template thumbnails).
     Thumbnail {
@@ -318,6 +340,11 @@ pub enum Reply {
         hash: u128,
         scale: f32,
         image: Image,
+    },
+    /// The page could not be drawn; the other requested pages still are.
+    RenderFailed {
+        index: usize,
+        error: String,
     },
     Exported(Result<PathBuf, String>),
     Thumbnail {
@@ -432,10 +459,13 @@ fn worker(rx: Receiver<Job>, tx: Sender<Reply>, shared: crate::complete::DocSlot
                             .get(index)
                             .map(|page| pixmap_to_image(&typst_render::render(page, &opts)))
                     });
-                    if let Ok(Some(image)) = drawn {
-                        let _ = tx.send(Reply::Rendered { index, hash, scale, image });
-                        waker.wake();
-                    }
+                    let reply = match drawn {
+                        Ok(Some(image)) => Reply::Rendered { index, hash, scale, image },
+                        Ok(None) => continue,
+                        Err(error) => Reply::RenderFailed { index, error },
+                    };
+                    let _ = tx.send(reply);
+                    waker.wake();
                 }
             }
             other => {
@@ -628,14 +658,19 @@ fn handle(
             });
             evict_compile_cache();
         }
-        Job::ExportPdf { path } => {
+        Job::ExportPdf { path, follow_link } => {
             let res = match last_doc.as_ref() {
                 None => Err(tr!("The document contains errors and cannot be exported.").to_string()),
                 Some(doc) => match typst_pdf::pdf(doc, &typst_pdf::PdfOptions::default()) {
                     // In one step: a failed export leaves an earlier PDF of that name intact.
-                    Ok(bytes) => crate::files::replace_file(&path, &bytes)
-                        .map(|_| path.clone())
-                        .map_err(|e| e.to_string()),
+                    Ok(bytes) => {
+                        let write = if follow_link {
+                            crate::files::replace_file
+                        } else {
+                            crate::files::atomic_write
+                        };
+                        write(&path, &bytes).map(|_| path.clone()).map_err(|e| e.to_string())
+                    }
                     Err(errs) => Err(errs.iter().map(|e| e.message.to_string()).collect::<Vec<_>>().join("\n")),
                 },
             };
@@ -855,7 +890,6 @@ pub fn file_error_text(e: &FileError) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
 
     use super::*;
 
@@ -928,6 +962,60 @@ Text und #link(\"https://typst.app\")[ein Link].
     }
 
     #[test]
+    fn project_files_stay_in_the_project() {
+        let root = Path::new("/project");
+        for (rel, path) in [
+            ("main.typ", "/project/main.typ"),
+            ("chapters/main.typ", "/project/chapters/main.typ"),
+            ("/main.typ", "/project/main.typ"),
+        ] {
+            assert_eq!(project_file(root, rel), Some(PathBuf::from(path)));
+        }
+        assert_eq!(project_file(root, "../other.typ"), None);
+        assert_eq!(project_file(root, "chapters/../../other.typ"), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_out_of_the_project_are_no_project_files() {
+        use std::os::unix::fs::symlink;
+        let dir = std::env::temp_dir().join(format!("typisch-project-links-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root = dir.join("project");
+        std::fs::create_dir_all(root.join("chapters")).unwrap();
+        for file in ["other.typ", "project/chapters/one.typ"] {
+            std::fs::write(dir.join(file), "= Text").unwrap();
+        }
+        symlink("../other.typ", root.join("main.typ")).unwrap();
+        symlink("..", root.join("up")).unwrap();
+        symlink("chapters/one.typ", root.join("inside.typ")).unwrap();
+        // The project folder itself may be reached through a link.
+        symlink("project", dir.join("link")).unwrap();
+        for root in [root, dir.join("link")] {
+            assert_eq!(project_file(&root, "main.typ"), None);
+            assert_eq!(project_file(&root, "up/other.typ"), None);
+            assert_eq!(project_file(&root, "inside.typ"), Some(root.join("inside.typ")));
+            assert_eq!(project_file(&root, "missing.typ"), Some(root.join("missing.typ")));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_page_that_cannot_be_drawn_is_reported() {
+        let (compiler, dir) = compiler_for("render-failed", "= Titel");
+        compiler.send(compile(&dir, 1));
+        let Reply::Compiled { pages: Some(pages), .. } = next_reply(&compiler) else {
+            panic!("the document compiles");
+        };
+        // Larger than any picture can be.
+        let requests = vec![(0, pages[0].hash, 1e18), (0, pages[0].hash, 1.0)];
+        compiler.send(Job::Render { requests });
+        assert!(matches!(next_reply(&compiler), Reply::RenderFailed { index: 0, .. }));
+        assert!(matches!(next_reply(&compiler), Reply::Rendered { index: 0, .. }));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_panic_does_not_end_the_compiler_thread() {
         let (compiler, dir) = compiler_for("panic", "= Titel\n\nEin Satz.");
         compiler.send(compile(&dir, 1));
@@ -937,7 +1025,10 @@ Text und #link(\"https://typst.app\")[ein Link].
         let pdf = dir.join("aus.pdf");
         compiler.send(Job::Crash);
         // The thread lives on, and has dropped the document the panic may have left half done.
-        compiler.send(Job::ExportPdf { path: pdf.clone() });
+        compiler.send(Job::ExportPdf {
+            path: pdf.clone(),
+            follow_link: true,
+        });
         assert!(matches!(next_reply(&compiler), Reply::Exported(Err(_))));
         assert!(!pdf.exists());
         // Everything works again: compiling, drawing a page, exporting.
@@ -958,7 +1049,10 @@ Text und #link(\"https://typst.app\")[ein Link].
             requests: vec![(0, pages[0].hash, 1.0)],
         });
         assert!(matches!(next_reply(&compiler), Reply::Rendered { index: 0, .. }));
-        compiler.send(Job::ExportPdf { path: pdf.clone() });
+        compiler.send(Job::ExportPdf {
+            path: pdf.clone(),
+            follow_link: true,
+        });
         assert!(matches!(next_reply(&compiler), Reply::Exported(Ok(_))));
         assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -980,7 +1074,7 @@ Text und #link(\"https://typst.app\")[ein Link].
             _ => panic!("a compile that panicked reports an error"),
         }
         assert!(matches!(
-            waiting(&Job::ExportPdf { path: "x.pdf".into() }),
+            waiting(&Job::ExportPdf { path: "x.pdf".into(), follow_link: true }),
             Some(Reply::Exported(Err(e))) if e.contains("kaputt")
         ));
         assert!(matches!(

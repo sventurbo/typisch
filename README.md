@@ -63,6 +63,7 @@ The code is a Cargo workspace of crates in [crates](crates):
 
 - [typisch-core](crates/typisch-core) – everything without a window: Typst compilation, Git Sync, saving files, templates and the interface languages.
 - [typisch](crates/typisch) – the desktop app, built on the core.
+- [typisch-server](crates/typisch-server) – the coming self-hosted server (see the [roadmap](ROADMAP.md)). For now it compiles a project without a window: `cargo run -p typisch-server -- compile <folder> --pdf out.pdf --png pages`.
 
 ## Continuous integration
 
