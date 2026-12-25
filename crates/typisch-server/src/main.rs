@@ -198,7 +198,11 @@ fn run(o: &Options) -> Result<Outcome, String> {
 /// Writes the PDF and the pages the options ask for, and adds each finished file to `written`.
 fn export(compiler: &Compiler, pages: &[PageInfo], o: &Options, written: &mut Vec<PathBuf>) -> Result<(), String> {
     if let Some(path) = &o.pdf {
-        compiler.send(Job::ExportPdf { path: path.clone() });
+        // Like the pages, the PDF never goes through a link to another file.
+        compiler.send(Job::ExportPdf {
+            path: path.clone(),
+            follow_link: false,
+        });
         loop {
             // Without an answer, the compiler may have replaced the file or still do so.
             let reply = receive(compiler).map_err(|e| format!("{e}; {} may have been written", path.display()))?;
@@ -225,8 +229,15 @@ fn receive(compiler: &Compiler) -> Result<Reply, String> {
 fn write_pngs(compiler: &Compiler, pages: &[PageInfo], dir: &Path, ppi: f32, written: &mut Vec<PathBuf>) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let scale = ppi / 72.0;
-    let requests = pages.iter().enumerate().map(|(i, p)| (i, p.hash, scale)).collect();
-    compiler.send(Job::Render { requests });
+    // One page at a time, so that not all pictures wait in memory to be written.
+    let request = |index: usize| {
+        if let Some(page) = pages.get(index) {
+            compiler.send(Job::Render {
+                requests: vec![(index, page.hash, scale)],
+            });
+        }
+    };
+    request(0);
     let mut left = pages.len();
     while left > 0 {
         match receive(compiler)? {
@@ -242,6 +253,7 @@ fn write_pngs(compiler: &Compiler, pages: &[PageInfo], dir: &Path, ppi: f32, wri
                 files::atomic_write(&path, png.get_ref()).map_err(|e| failed(e.to_string()))?;
                 written.push(path);
                 left -= 1;
+                request(index + 1);
             }
             Reply::RenderFailed { index, error } => return Err(format!("page {} cannot be drawn: {error}", index + 1)),
             _ => {}
@@ -442,6 +454,34 @@ mod tests {
         assert!(std::fs::read(dir.0.join("out.pdf")).unwrap().starts_with(b"%PDF"));
         assert!(page.symlink_metadata().unwrap().is_file());
         assert!(image::open(&page).is_ok());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_pdf_replaces_a_link_and_not_the_file_it_points_to() {
+        let dir = Dir::new("pdf-link");
+        std::fs::write(dir.0.join("main.typ"), "= Text").unwrap();
+        std::fs::create_dir(dir.0.join("pages")).unwrap();
+        std::fs::write(dir.0.join("pages/page-1.png"), "old").unwrap();
+        let pdf = dir.0.join("out.pdf");
+        std::os::unix::fs::symlink("pages/page-1.png", &pdf).unwrap();
+        let mut o = Options {
+            root: dir.0.clone(),
+            main: "main.typ".into(),
+            pdf: Some(pdf.clone()),
+            png: None,
+            ppi: 36.0,
+        };
+        assert_eq!(run(&o).unwrap().exit_code(), 0);
+        assert!(pdf.symlink_metadata().unwrap().is_file());
+        assert_eq!(std::fs::read(dir.0.join("pages/page-1.png")).unwrap(), b"old");
+
+        std::fs::remove_file(&pdf).unwrap();
+        std::os::unix::fs::symlink("pages/page-1.png", &pdf).unwrap();
+        o.png = Some(dir.0.join("pages"));
+        assert_eq!(run(&o).unwrap().exit_code(), 0);
+        assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
+        assert!(image::open(dir.0.join("pages/page-1.png")).is_ok());
     }
 
     #[cfg(unix)]

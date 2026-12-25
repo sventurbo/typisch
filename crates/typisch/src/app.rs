@@ -914,7 +914,7 @@ impl App {
             .add_filter("PDF", &["pdf"])
             .save_file()
         {
-            self.compiler.send(Job::ExportPdf { path });
+            self.compiler.send(Job::ExportPdf { path, follow_link: true });
         }
     }
 

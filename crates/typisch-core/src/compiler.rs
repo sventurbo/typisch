@@ -308,6 +308,10 @@ pub enum Job {
     },
     ExportPdf {
         path: PathBuf,
+        /// Save as a user's own file ([`crate::files::replace_file`]): a symlink at `path` stays
+        /// and the file it points to is replaced. Otherwise `path` itself is replaced, always in
+        /// one step ([`crate::files::atomic_write`]).
+        follow_link: bool,
     },
     /// Render the first page of a standalone source (template thumbnails).
     Thumbnail {
@@ -654,14 +658,19 @@ fn handle(
             });
             evict_compile_cache();
         }
-        Job::ExportPdf { path } => {
+        Job::ExportPdf { path, follow_link } => {
             let res = match last_doc.as_ref() {
                 None => Err(tr!("The document contains errors and cannot be exported.").to_string()),
                 Some(doc) => match typst_pdf::pdf(doc, &typst_pdf::PdfOptions::default()) {
                     // In one step: a failed export leaves an earlier PDF of that name intact.
-                    Ok(bytes) => crate::files::replace_file(&path, &bytes)
-                        .map(|_| path.clone())
-                        .map_err(|e| e.to_string()),
+                    Ok(bytes) => {
+                        let write = if follow_link {
+                            crate::files::replace_file
+                        } else {
+                            crate::files::atomic_write
+                        };
+                        write(&path, &bytes).map(|_| path.clone()).map_err(|e| e.to_string())
+                    }
                     Err(errs) => Err(errs.iter().map(|e| e.message.to_string()).collect::<Vec<_>>().join("\n")),
                 },
             };
@@ -1016,7 +1025,10 @@ Text und #link(\"https://typst.app\")[ein Link].
         let pdf = dir.join("aus.pdf");
         compiler.send(Job::Crash);
         // The thread lives on, and has dropped the document the panic may have left half done.
-        compiler.send(Job::ExportPdf { path: pdf.clone() });
+        compiler.send(Job::ExportPdf {
+            path: pdf.clone(),
+            follow_link: true,
+        });
         assert!(matches!(next_reply(&compiler), Reply::Exported(Err(_))));
         assert!(!pdf.exists());
         // Everything works again: compiling, drawing a page, exporting.
@@ -1037,7 +1049,10 @@ Text und #link(\"https://typst.app\")[ein Link].
             requests: vec![(0, pages[0].hash, 1.0)],
         });
         assert!(matches!(next_reply(&compiler), Reply::Rendered { index: 0, .. }));
-        compiler.send(Job::ExportPdf { path: pdf.clone() });
+        compiler.send(Job::ExportPdf {
+            path: pdf.clone(),
+            follow_link: true,
+        });
         assert!(matches!(next_reply(&compiler), Reply::Exported(Ok(_))));
         assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1059,7 +1074,7 @@ Text und #link(\"https://typst.app\")[ein Link].
             _ => panic!("a compile that panicked reports an error"),
         }
         assert!(matches!(
-            waiting(&Job::ExportPdf { path: "x.pdf".into() }),
+            waiting(&Job::ExportPdf { path: "x.pdf".into(), follow_link: true }),
             Some(Reply::Exported(Err(e))) if e.contains("kaputt")
         ));
         assert!(matches!(
