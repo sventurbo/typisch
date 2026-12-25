@@ -876,6 +876,8 @@ impl App {
                         }
                     }
                 }
+                // The page keeps its old picture and stays `pending`, so it is not asked for again.
+                Reply::RenderFailed { .. } => {}
                 Reply::Exported(res) => match res {
                     Ok(p) => self.toast(tr!("PDF saved: {p}", p: p.display()), true),
                     Err(e) => self.toast(tr!("Export failed: {e}", e: e), false),
@@ -912,7 +914,7 @@ impl App {
             .add_filter("PDF", &["pdf"])
             .save_file()
         {
-            self.compiler.send(Job::ExportPdf { path });
+            self.compiler.send(Job::ExportPdf { path, follow_link: true });
         }
     }
 
