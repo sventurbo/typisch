@@ -1,5 +1,5 @@
 # The Rust used locally and in CI. The weekly CI run tries the newest stable.
 [toolchain]
-channel = "1.100.1"
+channel = "1.101.0"
 profile = "minimal"
 components = ["rustfmt", "clippy"]
