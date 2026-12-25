@@ -158,8 +158,13 @@ impl Outcome {
 fn run(o: &Options) -> Result<Outcome, String> {
     let root = o.root.canonicalize().map_err(|e| format!("{}: {e}", o.root.display()))?;
     let main = compiler::project_file(&root, &o.main).ok_or_else(|| format!("--main {} is not in the project folder", o.main))?;
-    // A main file that cannot be read is no error in the document.
-    std::fs::read(&main).map_err(|e| format!("{}: {e}", main.display()))?;
+    // A main file that cannot be read is no error in the document. Only a regular file is
+    // opened: reading a named pipe would wait forever.
+    let readable = std::fs::metadata(&main).and_then(|m| match m.is_file() {
+        true => std::fs::read(&main).map(drop),
+        false => Err(std::io::Error::other("not a regular file")),
+    });
+    readable.map_err(|e| format!("{}: {e}", main.display()))?;
     let compiler = Compiler::spawn(Waker::none());
     compiler.send(Job::Compile {
         tag: 1,
@@ -195,7 +200,9 @@ fn export(compiler: &Compiler, pages: &[PageInfo], o: &Options, written: &mut Ve
     if let Some(path) = &o.pdf {
         compiler.send(Job::ExportPdf { path: path.clone() });
         loop {
-            if let Reply::Exported(res) = receive(compiler)? {
+            // Without an answer, the compiler may have replaced the file or still do so.
+            let reply = receive(compiler).map_err(|e| format!("{e}; {} may have been written", path.display()))?;
+            if let Reply::Exported(res) = reply {
                 written.push(res.map_err(|e| format!("{}: {e}", path.display()))?);
                 break;
             }
@@ -230,8 +237,9 @@ fn write_pngs(compiler: &Compiler, pages: &[PageInfo], dir: &Path, ppi: f32, wri
                 to_png(image)
                     .and_then(|p| p.write_to(&mut png, image::ImageFormat::Png).map_err(|e| e.to_string()))
                     .map_err(failed)?;
-                // In one step, and never through a link to another file, such as the PDF.
-                files::replace_file(&path, png.get_ref()).map_err(|e| failed(e.to_string()))?;
+                // In one step, and never through a link to another file, such as the PDF:
+                // `replace_file` would follow it.
+                files::atomic_write(&path, png.get_ref()).map_err(|e| failed(e.to_string()))?;
                 written.push(path);
                 left -= 1;
             }
@@ -403,6 +411,37 @@ mod tests {
             return;
         }
         assert!(run(&options(&[dir.0.to_str().unwrap()]).unwrap()).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_main_file_that_is_a_pipe_is_refused() {
+        let dir = Dir::new("pipe");
+        let made = std::process::Command::new("mkfifo").arg(dir.0.join("main.typ")).status().unwrap();
+        assert!(made.success());
+        let error = run(&options(&[dir.0.to_str().unwrap()]).unwrap()).unwrap_err();
+        assert!(error.contains("not a regular file"), "{error}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_page_replaces_a_link_and_not_the_file_it_points_to() {
+        let dir = Dir::new("page-link");
+        std::fs::write(dir.0.join("main.typ"), "= Text").unwrap();
+        std::fs::create_dir(dir.0.join("pages")).unwrap();
+        let page = dir.0.join("pages/page-1.png");
+        std::os::unix::fs::symlink("../out.pdf", &page).unwrap();
+        let o = Options {
+            root: dir.0.clone(),
+            main: "main.typ".into(),
+            pdf: Some(dir.0.join("out.pdf")),
+            png: Some(dir.0.join("pages")),
+            ppi: 36.0,
+        };
+        assert_eq!(run(&o).unwrap().exit_code(), 0);
+        assert!(std::fs::read(dir.0.join("out.pdf")).unwrap().starts_with(b"%PDF"));
+        assert!(page.symlink_metadata().unwrap().is_file());
+        assert!(image::open(&page).is_ok());
     }
 
     #[cfg(unix)]

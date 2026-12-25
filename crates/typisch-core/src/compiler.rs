@@ -69,10 +69,15 @@ pub fn virtual_id(rel: &str) -> FileId {
 }
 
 /// Where Typst reads the project file `rel` of the project in `root`, or None when `rel` leads
-/// out of the project or is no path Typst accepts ([`virtual_id`] then means main.typ). As in
-/// Typst documents, a leading slash stands for the project folder.
+/// out of the project, also through a symlink, or is no path Typst accepts ([`virtual_id`] then
+/// means main.typ). As in Typst documents, a leading slash stands for the project folder.
 pub fn project_file(root: &Path, rel: &str) -> Option<PathBuf> {
-    VirtualPath::new(rel).ok()?.realize(root).ok()
+    let path = VirtualPath::new(rel).ok()?.realize(root).ok()?;
+    match (root.canonicalize(), path.canonicalize()) {
+        (Ok(root), Ok(target)) if !target.starts_with(&root) => None,
+        // A file that is missing or out of reach leads nowhere; reading it says what is wrong.
+        _ => Some(path),
+    }
 }
 
 impl EditorWorld {
@@ -959,6 +964,31 @@ Text und #link(\"https://typst.app\")[ein Link].
         }
         assert_eq!(project_file(root, "../other.typ"), None);
         assert_eq!(project_file(root, "chapters/../../other.typ"), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_out_of_the_project_are_no_project_files() {
+        use std::os::unix::fs::symlink;
+        let dir = std::env::temp_dir().join(format!("typisch-project-links-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root = dir.join("project");
+        std::fs::create_dir_all(root.join("chapters")).unwrap();
+        for file in ["other.typ", "project/chapters/one.typ"] {
+            std::fs::write(dir.join(file), "= Text").unwrap();
+        }
+        symlink("../other.typ", root.join("main.typ")).unwrap();
+        symlink("..", root.join("up")).unwrap();
+        symlink("chapters/one.typ", root.join("inside.typ")).unwrap();
+        // The project folder itself may be reached through a link.
+        symlink("project", dir.join("link")).unwrap();
+        for root in [root, dir.join("link")] {
+            assert_eq!(project_file(&root, "main.typ"), None);
+            assert_eq!(project_file(&root, "up/other.typ"), None);
+            assert_eq!(project_file(&root, "inside.typ"), Some(root.join("inside.typ")));
+            assert_eq!(project_file(&root, "missing.typ"), Some(root.join("missing.typ")));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
