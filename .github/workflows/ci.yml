@@ -52,8 +52,8 @@ jobs:
             cat /tmp/changed
             changed() { grep -qE "$1" /tmp/changed; }
             changed '^((crates/[^/]+/)?Cargo\.toml|Cargo\.lock|deny\.toml|rust-toolchain\.toml|\.github/workflows/ci\.yml)$' || dependencies=false
-            # Everything but documentation and settings of GitHub and CodeRabbit.
-            grep -qvE '^(.*\.md|LICENSE|\.coderabbit\.yaml|\.github/(ISSUE_TEMPLATE/.*|dependabot\.yml|workflows/ci-follow-up\.yml))$' /tmp/changed || rust=false
+            # Everything but documentation and settings of GitHub, CodeRabbit and release-please.
+            grep -qvE '^(.*\.md|LICENSE|\.coderabbit\.yaml|\.github/(ISSUE_TEMPLATE/.*|dependabot\.yml|workflows/(ci-follow-up|pr-title|release)\.yml)|\.?release-please-(config|manifest)\.json)$' /tmp/changed || rust=false
             # macOS: its own folder, the dependencies, and files with code for it.
             if [ $dependencies = false ] && ! changed '^macos/' &&
               ! git grep -lF 'target_os = "macos"' HEAD^1 HEAD -- crates | cut -d: -f2 | grep -qxFf /tmp/changed; then

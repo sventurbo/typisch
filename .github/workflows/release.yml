@@ -1,0 +1,33 @@
+# release-please keeps a release pull request open that collects the Conventional Commits
+# merged into master since the last release: it raises the version in Cargo.toml and
+# Cargo.lock, sets the release date and writes CHANGELOG.md. Merging that pull request tags
+# vX.Y.Z and creates the GitHub release.
+name: Release
+
+on:
+  push:
+    branches: [master]
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          # Pull requests opened with the workflow token start no workflows, so "CI OK", which
+          # merging requires, would never run on the release pull request. RELEASE_PLEASE_TOKEN is
+          # a fine-grained token for this repository (contents, issues and pull requests: write).
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
