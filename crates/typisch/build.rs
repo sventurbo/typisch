@@ -41,7 +41,10 @@ fn month_and_year(date: &str) -> Option<String> {
         "December",
     ];
     let mut parts = date.split('-');
-    let (year, month, _day) = (parts.next()?, parts.next()?, parts.next()?);
+    let (year, month, day) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() || !(1..=31).contains(&day.parse::<u32>().ok()?) {
+        return None;
+    }
     let month = MONTHS.get(month.parse::<usize>().ok()?.checked_sub(1)?)?;
     Some(format!("{month} {year}"))
 }
