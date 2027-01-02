@@ -69,6 +69,12 @@ The code is a Cargo workspace of crates in [crates](crates):
 
 [CI](.github/workflows/ci.yml) checks the formatting (rustfmt), lints (clippy) and tests every pull request on Linux, and on macOS when the change can affect it, with the Rust version in [rust-toolchain.toml](rust-toolchain.toml) and exactly the crate versions in `Cargo.lock`. It also checks that the oldest supported Rust (`rust-version` in `Cargo.toml`) still builds it, and checks changed dependencies for security advisories ([deny.toml](deny.toml)). Every Monday it repeats this on both systems with the newest stable Rust and all crates moved to their newest compatible versions. [Dependabot](.github/dependabot.yml) opens weekly pull requests for new crate, Rust and GitHub Actions releases.
 
+## Versions and releases
+
+Versions follow [SemVer](https://semver.org), still 0.x: new features and breaking changes raise the second number, fixes the third. The start screen and *About Typisch* in the settings show the version.
+
+[release-please](.github/workflows/release.yml) reads the titles of the merged pull requests ([Conventional Commits](https://www.conventionalcommits.org)) and keeps a release pull request open with the next version and its changelog. Merging it tags `vX.Y.Z` and creates the [GitHub release](https://github.com/sventurbo/typisch/releases).
+
 ## License
 
 Copyright © 2026 the Typisch authors

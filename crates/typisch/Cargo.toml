@@ -7,9 +7,10 @@ license.workspace = true
 description = "Typst editor with live preview"
 publish = false
 
-# Shown next to the version number (start screen, "About Typisch", Mac app info).
+# Shown as month and year next to the version number (start screen, "About Typisch", Mac app
+# info). release-please sets it with every release.
 [package.metadata.typisch]
-release-date = "November 2026"
+release-date = "2026-11-07" # x-release-please-date
 
 [dependencies]
 typisch-core.workspace = true

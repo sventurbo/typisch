@@ -2,8 +2,10 @@
 //!
 //! ```toml
 //! [package.metadata.typisch]
-//! release-date = "November 2026"
+//! release-date = "2026-11-07"
 //! ```
+//!
+//! which the app gets as "November 2026".
 //!
 //! Cargo hands a build script the package's name and version, but nothing from
 //! `package.metadata`, so the manifest is read here. That is done by hand rather than with a
@@ -13,11 +15,38 @@
 fn main() {
     println!("cargo:rerun-if-changed=Cargo.toml");
     let manifest = std::fs::read_to_string("Cargo.toml").unwrap_or_default();
-    let date = release_date(&manifest).unwrap_or_else(|| {
-        println!("cargo:warning=no release-date = \"…\" line under [package.metadata.typisch] in Cargo.toml; the app shows no date");
+    let date = release_date(&manifest).as_deref().and_then(month_and_year).unwrap_or_else(|| {
+        println!(
+            "cargo:warning=no release-date = \"YYYY-MM-DD\" line under [package.metadata.typisch] in Cargo.toml; the app shows no date"
+        );
         String::new()
     });
     println!("cargo:rustc-env=TYPISCH_RELEASE_DATE={date}");
+}
+
+/// "November 2026" for "2026-11-07".
+fn month_and_year(date: &str) -> Option<String> {
+    const MONTHS: [&str; 12] = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ];
+    let mut parts = date.split('-');
+    let (year, month, day) = (parts.next()?, parts.next()?, parts.next()?);
+    if parts.next().is_some() || !(1..=31).contains(&day.parse::<u32>().ok()?) {
+        return None;
+    }
+    let month = MONTHS.get(month.parse::<usize>().ok()?.checked_sub(1)?)?;
+    Some(format!("{month} {year}"))
 }
 
 /// The value of `release-date` in the `[package.metadata.typisch]` table.
