@@ -18,19 +18,16 @@ jobs:
   release-please:
     name: Release PR
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
     steps:
-      # Pull requests opened with the workflow token start no workflows, so "CI OK", which merging
-      # requires, would never run on the release pull request.
-      - name: Require RELEASE_PLEASE_TOKEN
-        env:
-          TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
-        run: |
-          if [ -z "$TOKEN" ]; then
-            echo "::error::Add the secret RELEASE_PLEASE_TOKEN: a fine-grained token for this repository (contents, issues and pull requests: write)."
-            exit 1
-          fi
       - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          # With the workflow token, CI on the release pull request waits until someone with write
+          # access clicks "Approve workflows to run". The optional RELEASE_PLEASE_TOKEN, a
+          # fine-grained token (contents, issues and pull requests: write), starts it right away.
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
